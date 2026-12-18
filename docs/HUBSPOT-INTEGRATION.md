@@ -1,0 +1,83 @@
+# Hey! Agent — HubSpot integration (Phase 0)
+
+Everything here was checked against developers.hubspot.com on 2026-11-28 via the HubSpot developer docs tools. Items marked **[VERIFY]** are not yet confirmed and must be checked before implementation.
+
+## 1. Project structure (verified)
+
+- `hsproject.json` at root with `srcDir` and `platformVersion`; all features under `src/app/`.
+- `app/app-hsmeta.json` (type `app`): `distribution: "marketplace"`, `auth.type: "oauth"`, `redirectUrls` (HTTPS, max 20, `http://localhost` allowed for testing), `requiredScopes`, `optionalScopes`, `conditionallyRequiredScopes`, `permittedUrls.fetch`.
+- Feature folders: `cards/`, `pages/` (App Home), `settings/`, `webhooks/`, `functions/` etc., each with `*-hsmeta.json`.
+- Generate with `hs project create` / `hs project add` (CLI ≥ 7.6.0). **Never hand-write config filenames.** Use `get-feature-config-schema` before editing any hsmeta.
+- UIDs are permanent identifiers: choose once.
+
+## 2. Scopes (initial)
+
+- Required: `crm.objects.contacts.read`, `crm.objects.contacts.write`.
+- Property creation uses `crm.schemas.contacts.read/write` (appear in the property API's security list). Proposed as **optional** so installs succeed without them and we fall back to mapping existing properties. **[VERIFY]** against the scopes reference and Marketplace "all scopes must be used" rule.
+- Avoid Sensitive Data scopes: they disable `hubspot.fetch()` in app cards.
+
+## 3. OAuth installation architecture
+
+Endpoints: authorize `https://app.hubspot.com/oauth/authorize`; token `POST https://api.hubspot.com/oauth/2026-09/token` (form body: grant_type, client_id, client_secret, code, redirect_uri). Access token lifetime 30 min; refresh via `grant_type=refresh_token`; introspect at `/oauth/2026-09/token/introspect` (returns `hub_id`, `hub_domain`, scopes). Token response includes `hub_id` ⇒ portal ID.
+
+### Flow A — initiated from Hey! Agent (has state)
+
+1. Admin clicks Connect → API creates `OAuthState` (32 random bytes, hashed at rest, 10 min TTL, bound to user+tenant), redirects to HubSpot with `state`.
+2. Callback: validate state exists, unexpired, unconsumed, user session matches; consume atomically.
+3. Exchange code; read `hub_id`; introspect to confirm scopes.
+4. If `portal_id` already ACTIVE for another tenant → refuse with clear message (never silently steal).
+5. Encrypt tokens, upsert installation, audit-log, enqueue property-discovery job.
+
+### Flow B — initiated from HubSpot Marketplace (no state) **[important limitation]**
+
+Docs: marketplace-initiated installs arrive at the selected redirect URL with `code`, `returnUrl`, `step=finalize`, and no `state` we issued. Requirements: exchange code, store config, **redirect to `returnUrl`** (else infinite login loop), and allow HubSpot to frame the endpoint (`frame-ancestors 'self' https://app.hubspot.com https://app-eu1.hubspot.com`).
+Our design:
+
+1. Exchange code immediately (it is short-lived), encrypt tokens into `PendingInstallation` (no tenant yet), redirect to `returnUrl`.
+2. In HubSpot, App Home (signed `hubspot.fetch`) shows "Finish setup", linking to `app.heyagent…/connect/claim?token=<one-time>`.
+3. Admin signs in / registers → claim attaches the pending installation to their tenant. Unclaimed pending rows expire (e.g. 24h) and tokens are purged.
+   **Decided:** HubSpot OAuth only (no partner sign-in). The claim step above is the way a Marketplace install gets tied to a tenant.
+
+### Disconnect / uninstall
+
+- Disconnect from Hey! Agent: call `DELETE https://api.hubapi.com/appinstalls/2026-09/external-install` with the access token (required by certification; demo video needed), then wipe credentials, mark DISCONNECTED.
+- Uninstall from HubSpot: the webhooks journal API offers `APP_LIFECYCLE_EVENT` subscriptions (install `4-1909196`, uninstall `4-1916193`) using a `client_credentials` token. Classic webhook subscriptions in the project have no uninstall type that I could confirm. **[VERIFY]** journal vs. project-config delivery; fallback: treat `invalid_grant` on refresh as REVOKED plus a daily introspection reconcile.
+- Reconnect: new installation row; old row retained as history, tokens wiped.
+
+## 4. Token handling
+
+- AES-256-GCM envelope encryption: per-credential data key wrapped by a KMS key; `enc_key_id` allows rotation; ciphertext + nonce + tag stored.
+- Refresh proactively (~5 min before expiry) using a per-installation Redis lock + DB `refresh_lock_version` so concurrent jobs never double-refresh. Persist the new tokens before using them.
+- No token ever reaches the browser, logs or API responses. Logger redaction list includes `access_token`, `refresh_token`, `client_secret`, `authorization`.
+- Client secret rotation: app supports two secrets during rotation for webhook verification (try current then previous). **[VERIFY]** HubSpot secret-rotation mechanics.
+
+## 5. CRM sync (Hey! Agent → HubSpot)
+
+Pipeline: API saves Lead (+ SyncJob, same transaction) → enqueue BullMQ `hubspot-sync` job `{tenantId, leadId, jobId}` with `jobId = idempotency key`.
+
+Worker steps: load installation by tenant (never by payload portal) → ensure fresh token → load mappings → build payload (only mapped, enabled fields; `IF_EMPTY` policy honored by reading the existing contact first) → if `hubspot_contact_id` known: PATCH `/crm/objects/2026-09/contacts/{id}`; else upsert by unique `hey_agent_lead_id` via `/crm/objects/2026-09/contacts/batch/upsert` → persist contact ID, status, SyncLog.
+
+Why not search-then-create: CRM Search is limited to **5 req/s per account** and is eventually consistent (new records may be missing), which causes duplicates.
+
+Limits to respect: **110 requests / 10 s per installing account** for Marketplace apps (certification guidance says throttle to ≤100/10s); success rate must stay **>95%**. Implementation: per-portal token-bucket limiter in Redis; honor `Retry-After` on 429; batch where possible; skip leads that cannot be sent rather than generating guaranteed errors.
+
+Error classes: 401 (refresh once, then retry), 429 (delay by Retry-After), 5xx/network (exponential backoff with jitter, max N attempts, then FAILED + manual retry), 400/409 (permanent: record detail, no retry), `invalid_grant` (mark installation ERROR/REVOKED, pause tenant's jobs, notify admin).
+
+Properties: on connect, a discovery job lists contact properties and checks for `hey_agent_*` ones; creates only missing ones in a "Hey! Agent" property group (needs schema scope). Defaults: firstname, lastname, email, phone, company map to standard properties. `lead_source` — HubSpot has no standard property of that name; treated as custom/mappable (**[VERIFY]** existing lead-source-like properties, e.g. `hs_analytics_source`, are read-only). Companies and deals are out of scope.
+
+## 6. UI extensions
+
+- **App Home** (`pages/`) and **Contact app card** (`cards/`, `objectTypes: ["contacts"]`, location `crm.record.sidebar` or `crm.record.tab`). Legacy CRM cards are unsupported since 2025-06-16.
+- Data: `hubspot.fetch()` to our API. Limits: 15 s default timeout (max 120 s), 1 MB payloads, 20 concurrent per app/account, only the `Authorization` header passes through. HubSpot appends `userId`, `portalId`, `userEmail`, `appId` to the URL and signs the request.
+- Backend: verify `X-HubSpot-Signature-v3` + timestamp (reject > 5 min), then resolve `portalId → active installation → tenant`. Card payload = `{ tenantId-scoped lead by hubspot_contact_id }`; never accept portalId from anywhere but the verified URL.
+- `permittedUrls.fetch` must list our API origin (HTTPS, prefix match, no wildcards).
+
+## 7. Webhook verification
+
+v3: HMAC-SHA256 of `method + uri + body + timestamp` using the client secret, base64; compare constant-time; reject timestamps older than 5 min; URI has specific percent-escapes decoded. **Use the raw body bytes**, not re-serialized JSON (HubSpot's sample uses `JSON.stringify(body)`, which can break). Webhook endpoint verifies → enqueues to `hubspot-webhooks` → returns 2xx fast. One `targetUrl` per app, so events are routed by `portalId` inside the worker.
+
+## 8. Testing the critical two-portal requirement
+
+- CI: an in-process **fake HubSpot server** with per-portal state; two tenants, two portals; assert leads land only in their portal and credentials never cross.
+- Manual/E2E: two HubSpot developer test accounts (creatable via the HubSpot dev tooling), real OAuth through a tunnel.
+  The requirement is only considered met when both pass.

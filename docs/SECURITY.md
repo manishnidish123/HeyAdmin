@@ -1,0 +1,40 @@
+# Hey! Agent — Security & multi-tenant strategy (Phase 0)
+
+We do not claim SOC 2, ISO 27001, GDPR certification or similar. This document describes controls we intend to build.
+
+## 1. Tenant isolation (defense in depth)
+
+1. **Authn**: server-side session; cookie `HttpOnly; Secure; SameSite=Lax`, `__Host-` prefix.
+2. **Membership check**: tenant ID from the client is only a _selector_; middleware verifies an ACTIVE `TenantMember` row every request.
+3. **Service layer**: repositories only accept a `TenantContext` object; no repository function exists without one.
+4. **Database**: RLS with `FORCE`, app role without BYPASSRLS, `SET LOCAL app.tenant_id` per transaction; composite FKs prevent cross-tenant references.
+5. **Jobs**: payload contains `tenantId`; worker re-derives installation/credentials from the tenant; sanity assertion that job's lead belongs to tenant.
+6. **Tests**: automated cross-tenant suite (IDOR on every endpoint, RLS with missing context, job cross-contamination, credential leakage in responses/logs).
+
+## 2. RBAC
+
+Roles: PLATFORM_ADMIN (user flag), COMPANY_ADMIN, FIELD_AGENT. One central permission map `role → action`; agents additionally constrained by row scope (own leads, assigned territories). Deny by default. Backend-only enforcement; UI hiding is cosmetic.
+
+## 3. Authentication
+
+Argon2id; email verification; password reset with hashed single-use tokens (short TTL); login rate limits per IP+account with exponential lockout; session rotation on login (fixation); logout revokes server session; CSRF via SameSite + Origin/Host check + custom header (or token); generic error messages (no account enumeration); invitations use hashed single-use tokens.
+
+## 4. Application hardening
+
+Zod validation on every input; Prisma parameterized queries (raw SQL only in reviewed migrations/RLS helpers); helmet + strict CSP; React escaping, no `dangerouslySetInnerHTML`; rate limiting (Redis); body size limits; CORS allowlist; dependency audit in CI; secrets via env/secret manager, never committed.
+
+## 5. HubSpot-specific
+
+OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to user+tenant. Redirect URI exact-match. Token encryption at rest (AES-256-GCM, KMS-wrapped keys, key IDs for rotation). Signed-request verification (v3 + timestamp) for webhooks and `hubspot.fetch`. Scope validation after token exchange. See HUBSPOT-INTEGRATION.md.
+
+## 6. Logging & audit
+
+pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.
+
+## 7. Privacy, retention, deletion (design)
+
+Data minimization (no unnecessary personal fields). Per-tenant deletion: disconnect HubSpot (uninstall endpoint), purge job deletes tenant data in dependency order, then credentials; backups age out within a documented window. Contact-level deletion honoring HubSpot privacy-deletion events (`contact.privacyDeletion` is an available subscription — **[VERIFY]** semantics). SyncLog/AuditLog retention defaults: 90 days / 1 year (to be confirmed with counsel). Privacy policy and DPA drafts in Phase 12, legal review required.
+
+## 8. Backup & recovery
+
+Managed Postgres PITR, daily snapshots, quarterly restore drill; RPO ≤ 5 min, RTO ≤ 4 h targets (aspirational until tested).

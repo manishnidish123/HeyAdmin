@@ -1,0 +1,35 @@
+{
+  "uid": "hey_agent_app",
+  "type": "app",
+  "config": {
+    "description": "Hey! Agent connects your field team, territories and leads to HubSpot. Customers captured by field agents sync to HubSpot contacts, and agent, territory and visit details appear on the contact record.",
+    "name": "Hey! Agent",
+    "distribution": "private",
+    "auth": {
+      "type": "oauth",
+      "redirectUrls": [
+        "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/oauth/callback"
+      ],
+      "requiredScopes": [
+        "oauth",
+        "crm.objects.contacts.read",
+        "crm.objects.contacts.write"
+      ],
+      "optionalScopes": [],
+      "conditionallyRequiredScopes": []
+    },
+    "permittedUrls": {
+      "fetch": [
+        "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/extension/"
+      ],
+      "iframe": [],
+      "img": []
+    },
+    "support": {
+      "supportEmail": "support@example.com",
+      "documentationUrl": "https://example.com/docs",
+      "supportUrl": "https://example.com/support",
+      "supportPhone": "+18005555555"
+    }
+  }
+}
