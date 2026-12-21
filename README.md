@@ -62,3 +62,24 @@ member of returns 404 on `/api/v1/t/:tenantId/*`.
 
 Known deferrals: email sending is fire-and-forget; invitation lookup arrives in Phase 4;
 platform-admin RLS bypass later; auth rate limiting uses a memory store (Redis store later).
+
+## Phase 3: web app (landing, auth screens, app shell, dashboard)
+
+Run: `pnpm infra:up && pnpm db:setup`, then in two terminals `pnpm dev:api` and `pnpm dev:web`
+and open http://localhost:5173.
+
+Manual test:
+
+1. `/` shows the landing page; "Get started" goes to `/register`.
+2. Register a company. You always see "Check your email". Open Mailpit (http://localhost:8025) and
+   click the verification link; the page says the email is verified.
+3. Sign in at `/login`. You land on `/app` with the company overview (all zeros on a new account)
+   and a "Getting started" checklist.
+4. Wrong password shows an error; submitting empty fields shows inline errors and sends no request.
+5. Narrow the window below 1024 px: the sidebar becomes a menu button that opens a navigation drawer.
+6. Tab through any page: a "Skip to main content" link appears first, focus rings are visible.
+7. Account menu > Sign out returns to `/login`; visiting `/app` signed out redirects to `/login`.
+8. Forgot password: request a link, open it from Mailpit, set a new password, sign in.
+
+Tests: `pnpm test` now also runs the `web` project (jsdom component tests with axe-core a11y checks).
+Design system and accessibility notes: `docs/UX-ACCESSIBILITY.md`.

@@ -1,3 +1,4 @@
+import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
@@ -9,6 +10,17 @@ export default defineConfig({
           environment: 'node',
           include: ['apps/*/src/**/*.test.ts', 'packages/*/src/**/*.test.ts'],
           exclude: ['**/*.int.test.ts', '**/node_modules/**'],
+        },
+      },
+      {
+        // React components, rendered in jsdom (no browser or backend needed).
+        plugins: [react()],
+        test: {
+          name: 'web',
+          environment: 'jsdom',
+          root: './apps/web',
+          include: ['src/**/*.test.tsx', 'src/**/*.test.ts'],
+          setupFiles: ['./src/test/setup.ts'],
         },
       },
       {

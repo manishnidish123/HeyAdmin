@@ -2,6 +2,7 @@ import type { MemberRole } from '@hey-agent/shared';
 
 /** Every permission-checked action in the tenant API. Extend as modules are built. */
 export const ACTIONS = [
+  'dashboard:read',
   'onboarding:read',
   'onboarding:write',
   'company:read',
@@ -19,6 +20,7 @@ export const ACTIONS = [
 export type Action = (typeof ACTIONS)[number];
 
 const FIELD_AGENT_ACTIONS: readonly Action[] = [
+  'dashboard:read',
   'territories:read', // narrowed to assigned territories by the service layer
   'leads:read', // narrowed to own leads
   'leads:write',

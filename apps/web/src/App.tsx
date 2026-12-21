@@ -1,0 +1,82 @@
+import { lazy, Suspense } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+import { AuthLayout } from './components/AuthLayout';
+import { Alert } from './components/ui/alert';
+import { Skeleton } from './components/ui/skeleton';
+import { useMe } from './lib/queries';
+import { ForgotPasswordPage } from './pages/ForgotPassword';
+import { LandingPage } from './pages/Landing';
+import { LoginPage } from './pages/Login';
+import { NotFoundPage } from './pages/NotFound';
+import { RegisterPage } from './pages/Register';
+import { ResetPasswordPage } from './pages/ResetPassword';
+import { VerifyEmailPage } from './pages/VerifyEmail';
+
+// The signed-in app is split into its own chunk: marketing and auth pages stay small.
+const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
+const DashboardPage = lazy(() =>
+  import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
+);
+
+/** Everything under /app requires a session and an active workspace membership. */
+function ProtectedApp() {
+  const { data: me, isPending, isError } = useMe();
+  if (isPending)
+    return (
+      <div aria-busy="true" aria-label="Loading" className="p-8">
+        <Skeleton className="h-8 w-48" />
+      </div>
+    );
+  if (isError)
+    return (
+      <AuthLayout title="Something went wrong">
+        <Alert tone="danger">We could not reach the server. Please try again.</Alert>
+      </AuthLayout>
+    );
+  if (!me) return <Navigate to="/login" replace />;
+
+  // Prefer the session's active workspace; fall back to the first membership.
+  const membership =
+    me.memberships.find((m) => m.tenant.id === me.activeTenantId) ?? me.memberships[0];
+  if (!membership)
+    return (
+      <AuthLayout title="No workspace">
+        <Alert tone="info">Your account is not a member of any workspace yet.</Alert>
+      </AuthLayout>
+    );
+
+  return (
+    <Suspense fallback={<Skeleton aria-busy="true" className="m-8 h-8 w-48" />}>
+      <AppShell me={me} membership={membership} />
+    </Suspense>
+  );
+}
+
+function AppRoutes() {
+  const { data: me } = useMe();
+  const membership = me
+    ? (me.memberships.find((m) => m.tenant.id === me.activeTenantId) ?? me.memberships[0])
+    : undefined;
+  return membership ? (
+    <Suspense fallback={<Skeleton aria-busy="true" className="h-8 w-64" />}>
+      <DashboardPage membership={membership} />
+    </Suspense>
+  ) : null;
+}
+
+export function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/app" element={<ProtectedApp />}>
+        <Route index element={<AppRoutes />} />
+      </Route>
+      <Route path="*" element={<NotFoundPage />} />
+    </Routes>
+  );
+}

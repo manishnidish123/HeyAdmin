@@ -64,3 +64,7 @@ GET `/admin/tenants` · PATCH `/admin/tenants/:id/status` · GET `/admin/health`
 ## Ops
 
 GET `/healthz`, `/readyz`.
+
+### Dashboard (Phase 3)
+
+`GET /api/v1/t/:tenantId/dashboard` (permission `dashboard:read`; both roles). Returns counts, leads by status, five recent leads and HubSpot connection state, scoped by role (field agents see only their own leads/visits; staffing figures are `null`). See `docs/UX-ACCESSIBILITY.md`.
