@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 import type { Env } from '@hey-agent/config';
 import type { Database } from '@hey-agent/database';
+import type { HubSpotServices } from '@hey-agent/hubspot-client';
 import type { EmailProvider } from './email/provider';
 
 /** Everything the app needs, injected so tests can supply a test database and fake email. */
@@ -9,6 +10,8 @@ export interface AppDeps {
   env: Env;
   email: EmailProvider;
   logger: Logger;
+  /** HubSpot OAuth/token services; null when the integration is not configured. */
+  hubspot?: HubSpotServices | null;
   /** Per-IP limits for auth endpoints. Tests raise these. */
   authRateLimit?: { windowMs: number; limit: number };
 }

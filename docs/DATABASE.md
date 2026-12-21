@@ -69,3 +69,10 @@ All tenant-owned tables: `id` (uuid v7/cuid), `tenant_id` (NOT NULL, FK → Tena
 Migration `20261222000000_invitation_token_lookup`: two SELECT policies for token-based invitation
 lookup (see SECURITY.md) and a partial unique index allowing one pending invitation per
 `(tenantId, lower(email))`.
+
+## Phase 7 additions
+
+Migration `20261223000000_hubspot_portal_lookup`: SELECT policy `installation_by_portal` on
+`hubspot_installations`, allowing rows with status ACTIVE whose `portalId` equals the transaction-local
+`app.hubspot_portal_id` (set by `withPortal`). It exists so webhooks and App Home requests, which
+arrive knowing only a portal ID, can find the owning company. `oauth_credentials` has no such policy.

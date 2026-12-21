@@ -18,6 +18,14 @@ const envSchema = z.object({
   SMTP_PORT: z.coerce.number().int().default(1025),
   HUBSPOT_CLIENT_ID: z.string().default(''),
   HUBSPOT_CLIENT_SECRET: z.string().default(''),
+  /** Overridable so tests can point at a fake HubSpot. Never set these to anything else in production. */
+  HUBSPOT_API_BASE_URL: z.url().default('https://api.hubapi.com'),
+  HUBSPOT_APP_BASE_URL: z.url().default('https://app.hubspot.com'),
+  /**
+   * Token encryption keyring: comma-separated `id:base64(32 bytes)`, newest first. The first key
+   * encrypts; all keys can decrypt (rotation). Generate with: openssl rand -base64 32
+   */
+  TOKEN_ENCRYPTION_KEYS: z.string().default(''),
 });
 
 export type Env = z.infer<typeof envSchema>;

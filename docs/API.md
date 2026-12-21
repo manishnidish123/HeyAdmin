@@ -45,13 +45,21 @@ GET `/t/:tid/dashboard` · GET `/t/:tid/reports/{agent-leads|territory-leads|lea
 | ------- | --------------------------------------------- | ---------------------------------------------------------- |
 | POST    | /t/:tid/hubspot/connect                       | returns authorize URL (state issued)                       |
 | GET     | /hubspot/oauth/callback                       | public; handles state flow and marketplace "finalize" flow |
-| GET     | /t/:tid/hubspot/status                        | portal, scopes, health — never tokens                      |
-| POST    | /t/:tid/hubspot/claim                         | claim pending marketplace install                          |
+| GET     | /t/:tid/hubspot                               | configured/connected, portal, scopes — never tokens        |
+| POST    | /t/:tid/hubspot/claim                         | body `{token}`; claim pending marketplace install          |
 | POST    | /t/:tid/hubspot/disconnect                    | calls HubSpot uninstall endpoint, wipes credentials        |
 | GET/PUT | /t/:tid/hubspot/mappings                      | property mapping                                           |
 | POST    | /t/:tid/hubspot/properties/discover           | check/create custom properties                             |
 | GET     | /t/:tid/sync/jobs · /sync/jobs/:id/logs       | history                                                    |
 | POST    | /t/:tid/sync/jobs/:id/retry · /leads/:id/sync | manual retry                                               |
+
+Implemented in Phase 7: `connect`, `callback`, status (`GET /t/:tid/hubspot`), `claim`, `disconnect`.
+All tenant routes need `hubspot:manage` (Company Admin); other roles get 403 and other companies 404.
+`connect` returns 409 `ALREADY_CONNECTED`, or 503 `HUBSPOT_NOT_CONFIGURED`. `claim` returns 400
+`INVALID_CLAIM`, 409 `PORTAL_IN_USE` or 409 `ALREADY_CONNECTED`. `disconnect` returns 204 (409
+`NOT_CONNECTED` if nothing is connected). The callback never returns JSON on the happy path: it
+302-redirects to `WEB_URL/app/hubspot?status=...|error=<reason>` (or to HubSpot's `returnUrl`),
+and answers 400 `INVALID_RETURN_URL` for a `returnUrl` that is not an https hubspot.com address.
 
 ## HubSpot-facing (signature-verified, no cookie)
 

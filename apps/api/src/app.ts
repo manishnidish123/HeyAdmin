@@ -1,6 +1,7 @@
 import cookieParser from 'cookie-parser';
 import express, { Router } from 'express';
 import helmet from 'helmet';
+import { createHubSpotServices } from '@hey-agent/hubspot-client';
 import type { AppDeps } from './deps';
 import { errorHandler } from './errors';
 import { csrfGuard } from './middleware/csrf';
@@ -12,10 +13,17 @@ import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { agentsRoutes } from './modules/agents/agents.routes';
 import { followUpsRoutes, leadsRoutes, visitsRoutes } from './modules/leads/leads.routes';
 import { territoriesRoutes } from './modules/territories/territories.routes';
+import { hubspotCallbackRoutes, hubspotTenantRoutes } from './modules/hubspot/hubspot.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
 
 /** Builds the Express app. Kept separate from server.ts so tests can mount it without a port. */
-export function createApp(deps: AppDeps) {
+export function createApp(input: AppDeps) {
+  // Unless the caller supplies them (tests), build HubSpot services from the environment.
+  const deps: AppDeps = {
+    ...input,
+    hubspot:
+      input.hubspot !== undefined ? input.hubspot : createHubSpotServices(input.env, input.db),
+  };
   const { db, env, logger } = deps;
   const app = express();
   app.disable('x-powered-by');
@@ -46,6 +54,7 @@ export function createApp(deps: AppDeps) {
   api.use(sessionMiddleware(deps));
   api.use('/auth', authRoutes(deps));
   api.use('/me', meRoutes(deps));
+  api.use('/hubspot', hubspotCallbackRoutes(deps));
 
   const tenantRouter = Router({ mergeParams: true });
   tenantRouter.use(tenantAccess(deps));
@@ -53,6 +62,7 @@ export function createApp(deps: AppDeps) {
   tenantRouter.use('/dashboard', dashboardRoutes(deps));
   tenantRouter.use('/agents', agentsRoutes(deps));
   tenantRouter.use('/territories', territoriesRoutes(deps));
+  tenantRouter.use('/hubspot', hubspotTenantRoutes(deps));
   tenantRouter.use('/leads', leadsRoutes(deps));
   tenantRouter.use('/visits', visitsRoutes(deps));
   tenantRouter.use('/follow-ups', followUpsRoutes(deps));

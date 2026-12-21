@@ -5,7 +5,10 @@ import type { Express } from 'express';
 import { hashPassword } from '@hey-agent/auth';
 import { parseEnv } from '@hey-agent/config';
 import { createDatabase, type Database } from '@hey-agent/database';
+import { createHubSpotServices } from '@hey-agent/hubspot-client';
 import { createApp } from '../app';
+import type { AppDeps } from '../deps';
+import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET } from './fake-hubspot';
 import type { EmailMessage, EmailProvider } from '../email/provider';
 import { testDbUrls } from '../../../../test/db-urls';
 
@@ -37,11 +40,17 @@ export interface TestContext {
   /** Owner/superuser, for seeding and inspection only (bypasses RLS). */
   owner: Database;
   email: FakeEmail;
+  /** The exact dependencies the app was built with (HubSpot services, env, ...). */
+  deps: AppDeps;
   close(): Promise<void>;
 }
 
+export const TEST_ENCRYPTION_KEY = `v1:${Buffer.alloc(32, 7).toString('base64')}`;
+
 export function createTestContext(
   authRateLimit = { windowMs: 60_000, limit: 10_000 },
+  /** Pass a FakeHubSpot base URL to enable the HubSpot integration against the fake. */
+  hubspotBaseUrl?: string,
 ): TestContext {
   const { appUrl, ownerUrl } = testDbUrls();
   const db = createDatabase(appUrl);
@@ -53,13 +62,24 @@ export function createTestContext(
     WEB_URL: ORIGIN,
     APP_DATABASE_URL: appUrl,
     REDIS_URL: 'redis://localhost:6379',
+    ...(hubspotBaseUrl
+      ? {
+          HUBSPOT_CLIENT_ID: FAKE_CLIENT_ID,
+          HUBSPOT_CLIENT_SECRET: FAKE_CLIENT_SECRET,
+          HUBSPOT_API_BASE_URL: hubspotBaseUrl,
+          TOKEN_ENCRYPTION_KEYS: TEST_ENCRYPTION_KEY,
+        }
+      : {}),
   });
-  const app = createApp({ db, env, email, logger: pino({ level: 'silent' }), authRateLimit });
+  const deps: AppDeps = { db, env, email, logger: pino({ level: 'silent' }), authRateLimit };
+  const app = createApp(deps);
   return {
     app,
     db,
     owner,
     email,
+    // createApp resolves HubSpot services from the environment; mirror that for direct calls.
+    deps: { ...deps, hubspot: createHubSpotServices(env, db) },
     close: async () => {
       await Promise.all([db.$disconnect(), owner.$disconnect()]);
     },

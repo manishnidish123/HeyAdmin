@@ -218,7 +218,10 @@ export function DashboardPage({ membership }: { membership: Membership }) {
               )}
               {!data.hubspot.connected && isAdmin && (
                 <p className="text-muted-foreground">
-                  Connect HubSpot to sync leads to your CRM. Available in a coming update.
+                  Connect HubSpot to sync leads to your CRM.{' '}
+                  <Link className="underline" to="/app/hubspot">
+                    Set up
+                  </Link>
                 </p>
               )}
             </CardContent>

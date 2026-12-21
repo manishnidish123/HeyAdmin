@@ -44,6 +44,22 @@ Our design:
 - Uninstall from HubSpot: the webhooks journal API offers `APP_LIFECYCLE_EVENT` subscriptions (install `4-1909196`, uninstall `4-1916193`) using a `client_credentials` token. Classic webhook subscriptions in the project have no uninstall type that I could confirm. **[VERIFY]** journal vs. project-config delivery; fallback: treat `invalid_grant` on refresh as REVOKED plus a daily introspection reconcile.
 - Reconnect: new installation row; old row retained as history, tokens wiped.
 
+### Implementation status (Phase 7)
+
+Flows A and B, claim, disconnect and token refresh are implemented and tested against an in-process
+fake HubSpot (`apps/api/src/test/fake-hubspot.ts`, `hubspot.int.test.ts`, 38 tests).
+Differences from the sketch above:
+
+- The state is bound to the starting **session** (login-CSRF defence); the callback must run in that
+  browser session. For local testing, tunnel the **web** dev server (5173) so the cookie and API share
+  an origin; see `.env.example`.
+- The claim token is delivered in a URL **fragment** (`/app/hubspot#claim=...`), read once by the page
+  and removed from the address bar. App Home delivery (`reissueClaimToken`) arrives in Phase 9.
+- Scopes are checked after exchange (`crm.objects.contacts.read` and `.write` required).
+- **[VERIFY]** Marketplace-initiated install parameters (`returnUrl`, `step=finalize`) and the
+  `appinstalls/2026-09/external-install` uninstall call come from Phase 0 research; the HubSpot docs
+  tool was unreachable in Phase 7, so re-check them against the docs before Marketplace submission.
+
 ## 4. Token handling
 
 - AES-256-GCM envelope encryption: per-credential data key wrapped by a KMS key; `enc_key_id` allows rotation; ciphertext + nonce + tag stored.

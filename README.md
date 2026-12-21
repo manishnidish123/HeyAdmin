@@ -146,3 +146,29 @@ Manual test:
 7. Delete a lead as admin: it disappears from lists, the dashboard and duplicate checks.
 
 Tests: `apps/api/src/test/leads.int.test.ts` (34) and `apps/web/src/pages/leads.test.tsx` (11).
+
+## Phase 7: HubSpot connection (OAuth)
+
+Automated: `pnpm test` runs the OAuth, claim, refresh and disconnect tests against a fake HubSpot.
+Run `pnpm db:setup` once to apply the new migration to your dev database.
+
+Manual test of the real connect flow (your HubSpot developer test account):
+
+1. Put `TOKEN_ENCRYPTION_KEYS=v1:<output of: openssl rand -base64 32>` in `.env` (plus your
+   `HUBSPOT_CLIENT_ID/SECRET`). The key is secret; do not commit or share it.
+2. For HubSpot's redirect to carry your session, serve the web app and API on the tunnel host: set
+   `WEB_URL` to your ngrok URL and `TRUST_PROXY=2` in `.env`, restart the API, run `pnpm dev`, and start
+   `ngrok http 5173 --url https://vilma-superfervent-jerri.ngrok-free.dev` (note: port 5173).
+3. Check that the app's redirect URL in HubSpot is `<ngrok URL>/api/v1/hubspot/oauth/callback`.
+4. Open the app **via the ngrok URL**, sign in as an admin, and go to **HubSpot** > **Connect HubSpot**.
+   Choose your test account and approve. You return to the HubSpot page showing **Connected** and the
+   account ID.
+5. Cancel on HubSpot's consent screen instead: you return with a "not granted" message and nothing is stored.
+6. Click **Disconnect** and confirm: status becomes Not connected. Connect again to confirm it works.
+7. As a field agent, the HubSpot page is not in the menu and the API answers 403.
+
+Marketplace-initiated installs (pending claim) are exercised by the automated tests; the App Home
+"Finish setup" link that delivers the claim token arrives in Phase 9.
+
+Tests: `apps/api/src/test/hubspot.int.test.ts` (38), `packages/auth` token-crypto unit tests (5) and
+`apps/web/src/pages/hubspot.test.tsx` (6).

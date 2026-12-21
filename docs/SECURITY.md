@@ -27,6 +27,28 @@ Zod validation on every input; Prisma parameterized queries (raw SQL only in rev
 
 OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to user+tenant. Redirect URI exact-match. Token encryption at rest (AES-256-GCM, KMS-wrapped keys, key IDs for rotation). Signed-request verification (v3 + timestamp) for webhooks and `hubspot.fetch`. Scope validation after token exchange. See HUBSPOT-INTEGRATION.md.
 
+### HubSpot OAuth (Phase 7, implemented)
+
+- **Tokens at rest:** AES-256-GCM envelope encryption (`TokenCipher`). Each credential gets a random
+  data key, wrapped by the master key named in `TOKEN_ENCRYPTION_KEYS` (`id:base64`, newest first).
+  The row identity (`cred:<installationId>`, `pending:<id>`) is bound in as AAD, so a ciphertext
+  copied onto another tenant's row cannot be opened. Rotation: add a new key first; tokens are
+  re-sealed under it the next time they are used.
+- **Tokens never leave the server:** not in API responses, logs (pino redaction covers `*.code`,
+  `*.client_secret`, `*.access_token`, `*.refresh_token`, `*.claim`), audit metadata or the browser.
+- **State and login CSRF:** state is random, hashed at rest, single use, 10 min TTL and bound to the
+  user who started it. The callback also needs that same signed-in session, so an attacker cannot
+  trick a victim into connecting the attacker's HubSpot account. Admin role is re-checked at callback.
+- **One portal, one company:** a DB unique constraint plus an explicit check; a second company
+  gets `portal_in_use`. The `installation_by_portal` RLS policy lets the app look up an ACTIVE
+  installation only by an explicitly named portal (`withPortal`); credentials stay tenant-only.
+- **Marketplace-initiated installs:** the callback only redirects to `returnUrl` when it is https and
+  on hubspot.com (checked before the code is spent). Tokens are parked in `PendingInstallation`
+  (24 h, one per portal) and attached only by a signed-in admin presenting a single-use claim token,
+  delivered in a URL fragment so it never reaches servers or logs.
+- **Refresh:** row-locked (`FOR UPDATE`), so concurrent workers refresh once. `invalid_grant` marks the
+  installation REVOKED and deletes the credentials.
+
 ## 6. Logging & audit
 
 pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.

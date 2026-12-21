@@ -4,6 +4,7 @@ import {
   CalendarClock,
   ChevronDown,
   LayoutDashboard,
+  Link2,
   LogOut,
   Map,
   Menu,
@@ -43,6 +44,7 @@ const NAV: NavItem[] = [
   { label: 'Follow-ups', to: '/app/follow-ups', icon: CalendarClock },
   { label: 'Territories', to: '/app/territories', icon: Map },
   { label: 'Agents', to: '/app/agents', icon: Users, adminOnly: true },
+  { label: 'HubSpot', to: '/app/hubspot', icon: Link2, adminOnly: true },
 ];
 
 function NavList({ role, onNavigate }: { role: Membership['role']; onNavigate?: () => void }) {

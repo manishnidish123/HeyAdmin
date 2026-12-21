@@ -27,13 +27,17 @@ export async function withTenant<T>(
   db: Database,
   ctx: TenantContext,
   fn: (tx: Tx) => Promise<T>,
+  options?: { timeoutMs?: number },
 ): Promise<T> {
   assertUuid('tenantId', ctx.tenantId);
   if (ctx.userId) assertUuid('userId', ctx.userId);
-  return db.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true)`;
-    return fn(tx);
-  });
+  return db.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT set_config('app.tenant_id', ${ctx.tenantId}, true), set_config('app.user_id', ${ctx.userId ?? ''}, true)`;
+      return fn(tx);
+    },
+    options?.timeoutMs ? { timeout: options.timeoutMs } : undefined,
+  );
 }
 
 /** Runs `fn` with only the user context set (e.g. listing the user's own memberships). */
@@ -61,6 +65,25 @@ export async function withInvitationToken<T>(
 ): Promise<T> {
   return db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT set_config('app.invitation_token_hash', ${tokenHash}, true)`;
+    return fn(tx);
+  });
+}
+
+/**
+ * Runs `fn` so that ACTIVE HubSpot installations for exactly `portalId` are readable (any
+ * tenant). Used to resolve portal -> tenant when no tenant context exists yet: OAuth callbacks,
+ * signed extension calls and webhooks. Everything after resolving the tenant goes through
+ * `withTenant`.
+ */
+export async function withPortal<T>(
+  db: Database,
+  portalId: bigint | number,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  const id = BigInt(portalId);
+  if (id <= 0n) throw new Error('portalId must be positive');
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.hubspot_portal_id', ${id.toString()}, true)`;
     return fn(tx);
   });
 }

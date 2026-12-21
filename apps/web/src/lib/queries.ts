@@ -225,3 +225,21 @@ export const useFollowUps = (tenantId: string) =>
     queryKey: ['follow-ups', tenantId],
     queryFn: () => api.get<{ followUps: FollowUp[] }>(`/t/${tenantId}/follow-ups`),
   });
+
+export interface HubSpotStatus {
+  configured: boolean;
+  connected: boolean;
+  installation: {
+    status: 'ACTIVE' | 'DISCONNECTED' | 'REVOKED';
+    portalId: string;
+    scopes: string[];
+    installedAt: string;
+    disconnectedAt: string | null;
+  } | null;
+}
+
+export const useHubSpot = (tenantId: string) =>
+  useQuery({
+    queryKey: ['hubspot', tenantId],
+    queryFn: () => api.get<HubSpotStatus>(`/t/${tenantId}/hubspot`),
+  });

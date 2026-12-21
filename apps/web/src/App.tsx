@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Navigate, Route, Routes } from 'react-router';
+import { Navigate, Route, Routes, useLocation } from 'react-router';
 import { AuthLayout } from './components/AuthLayout';
 import { Alert } from './components/ui/alert';
 import { Skeleton } from './components/ui/skeleton';
@@ -35,6 +35,7 @@ const LeadDetailPage = lazy(() =>
 const FollowUpsPage = lazy(() =>
   import('./pages/FollowUps').then((m) => ({ default: m.FollowUpsPage })),
 );
+const HubSpotPage = lazy(() => import('./pages/HubSpot').then((m) => ({ default: m.HubSpotPage })));
 const DashboardPage = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
@@ -42,6 +43,7 @@ const DashboardPage = lazy(() =>
 /** Everything under /app requires a session and an active workspace membership. */
 function ProtectedApp() {
   const { data: me, isPending, isError } = useMe();
+  const location = useLocation();
   if (isPending)
     return (
       <div aria-busy="true" aria-label="Loading" className="p-8">
@@ -54,7 +56,12 @@ function ProtectedApp() {
         <Alert tone="danger">We could not reach the server. Please try again.</Alert>
       </AuthLayout>
     );
-  if (!me) return <Navigate to="/login" replace />;
+  if (!me) {
+    // Keep deep links (including a HubSpot claim fragment) across sign-in.
+    const target = `${location.pathname}${location.search}${location.hash}`;
+    const next = target === '/app' ? '' : `?next=${encodeURIComponent(target)}`;
+    return <Navigate to={`/login${next}`} replace />;
+  }
 
   // Prefer the session's active workspace; fall back to the first membership.
   const membership =
@@ -114,6 +121,17 @@ function AgentsRoute() {
   );
 }
 
+function HubSpotRoute() {
+  const membership = useActiveMembership();
+  if (!membership) return null;
+  if (membership.role !== 'COMPANY_ADMIN') return <Navigate to="/app" replace />;
+  return (
+    <Suspense fallback={<Skeleton aria-busy="true" className="h-8 w-64" />}>
+      <HubSpotPage membership={membership} />
+    </Suspense>
+  );
+}
+
 export function App() {
   return (
     <Routes>
@@ -127,6 +145,7 @@ export function App() {
       <Route path="/app" element={<ProtectedApp />}>
         <Route index element={<DashboardRoute />} />
         <Route path="agents" element={<AgentsRoute />} />
+        <Route path="hubspot" element={<HubSpotRoute />} />
         <Route path="leads" element={<MembershipRoute page={LeadsPage} />} />
         <Route path="leads/new" element={<MembershipRoute page={LeadNewPage} />} />
         <Route path="leads/:id" element={<MembershipRoute page={LeadDetailPage} />} />
