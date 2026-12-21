@@ -71,6 +71,17 @@ and answers 400 `INVALID_RETURN_URL` for a `returnUrl` that is not an https hubs
 
 ## HubSpot-facing (signature-verified, no cookie)
 
+Phase 9, under `/api/v1/hubspot/extension` (every call must carry a valid v3 signature; otherwise 401
+`INVALID_SIGNATURE`; `portalId` must be numeric, otherwise 400):
+
+| Method | Path              | Response                                                                                                                     |
+| ------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| GET    | /card?objectId=ID | `{linked:false}` or `{linked:true, lead, nextFollowUp, visits[]}`; 404 `NOT_CONNECTED` if the account is not connected       |
+| GET    | /home             | `{state:'connected', companyName, counts, manageUrl, leadsUrl}`, `{state:'pending', expiresAt}` or `{state:'not_connected'}` |
+| POST   | /home/claim-link  | `{url}` with a one-time token in the fragment; 404 `NOTHING_PENDING`, 409 `ALREADY_CONNECTED`                                |
+
+All responses are `Cache-Control: no-store`. The card never returns visit notes.
+
 POST `/hubspot/webhooks` (v3 signature) · GET/POST `/hubspot/extension/*` for App Home & contact card (v3 signature; tenant resolved from verified portalId).
 
 ## Platform admin (PA)

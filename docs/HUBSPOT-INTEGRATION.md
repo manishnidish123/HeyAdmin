@@ -118,6 +118,44 @@ Implemented in `packages/sync` (library), `apps/worker` (process) and `apps/api`
 - Backend: verify `X-HubSpot-Signature-v3` + timestamp (reject > 5 min), then resolve `portalId → active installation → tenant`. Card payload = `{ tenantId-scoped lead by hubspot_contact_id }`; never accept portalId from anywhere but the verified URL.
 - `permittedUrls.fetch` must list our API origin (HTTPS, prefix match, no wildcards).
 
+### Implementation status (Phase 9)
+
+Scaffolded with `hs project add --features card page` (platform 2026.09), validated with
+`hs project validate`, then edited. Components in `hubspot/project/src/app/`:
+
+- **Card** `cards/HeyAgentCard.tsx` + `card-hsmeta.json`: object type `contacts`, location
+  `crm.record.sidebar`. Calls `GET /api/v1/hubspot/extension/card?objectId=<contact id>` with
+  `hubspot.fetch`. Shows lead name, company, sync status, status, assigned agent, territory, next
+  follow-up (overdue highlighted), the last 5 visits (outcome, date, agent; **never visit notes**) and a link to
+  the lead in Hey! Agent. Empty states: contact not from Hey! Agent, account not connected, load error.
+- **App Home** `pages/Pages.tsx`, `pages/HomePage.tsx` + `pages-hsmeta.json`: connected (workspace name, synced /
+  waiting / failed counts, links to leads and to manage the connection), pending Marketplace install (a **Get
+  setup link** button that fetches a one-time claim link) and not connected.
+- **Backend** `apps/api/src/modules/hubspot-extension` (mounted outside the cookie/CSRF stack):
+  `GET /card`, `GET /home`, `POST /home/claim-link`.
+- **Signature check** (`packages/hubspot-client/src/signature.ts`), per HubSpot's request-validation docs:
+  `base64(HMAC-SHA256(client secret, method + URI + raw body + timestamp))` from `X-HubSpot-Signature-v3` and
+  `X-HubSpot-Request-Timestamp`, max age 5 minutes, constant-time compare. The URI is our configured
+  `PUBLIC_API_URL` origin plus the request URL (never the Host header), with only these query escapes decoded:
+  `%3A %2F %3F %40 %21 %24 %27 %28 %29 %2A %2C %3B`. The raw body bytes are kept by the JSON parser.
+- **Tenant resolution:** `portalId` is read from the query only after the signature over that exact URL
+  verified; then `withPortal` finds that portal's ACTIVE installation, and every data read uses
+  `withTenant` for that company. Contact IDs are only unique per HubSpot account, so the lookup is always
+  (company of the verified portal, contact ID); two companies that both have contact "8001" see only their own.
+- **Claim link:** the Marketplace-install claim token is issued only on the signed `POST /home/claim-link`
+  (never on a GET), replaces any earlier token, and is delivered in a URL fragment. **Known limitation:** any
+  user who can open App Home in that HubSpot account can request it during the 24 h pending window; it is
+  useless without a signed-in Hey! Agent admin, but restrict App Home access in HubSpot if that concerns you.
+- **API URL:** the card and page import `API_BASE` from `config.ts` (currently the ngrok domain). It must
+  also appear in `permittedUrls.fetch` in `app-hsmeta.json`; change both when the API moves.
+- **[VERIFY]** Confirmed from HubSpot's docs this phase: the query parameters (`portalId`, `userId`,
+  `userEmail`, `appId`), signature headers/algorithm, card locations, page config, `Link` `href` object form. Not
+  confirmed: that hosted `hubspot.fetch` signs with the app client secret (implied, not stated), the body used
+  for a signed GET (we sign an empty body), and whether ngrok's browser-warning page ever interferes with
+  HubSpot's server-side calls (it does not for non-browser clients; a production domain avoids the question).
+- **To see it in HubSpot:** upload the project, then in a contact record choose **Customize** > add the card
+  from the Card library (filter **App**). The App Home page is under the app's entry in HubSpot.
+
 ## 7. Webhook verification
 
 v3: HMAC-SHA256 of `method + uri + body + timestamp` using the client secret, base64; compare constant-time; reject timestamps older than 5 min; URI has specific percent-escapes decoded. **Use the raw body bytes**, not re-serialized JSON (HubSpot's sample uses `JSON.stringify(body)`, which can break). Webhook endpoint verifies → enqueues to `hubspot-webhooks` → returns 2xx fast. One `targetUrl` per app, so events are routed by `portalId` inside the worker.

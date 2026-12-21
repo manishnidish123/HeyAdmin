@@ -1,0 +1,11 @@
+{
+  "uid": "hey_agent_card",
+  "type": "card",
+  "config": {
+    "name": "Hey! Agent",
+    "description": "Shows the field lead behind this contact: status, assigned agent, territory, recent visits and the next follow-up.",
+    "location": "crm.record.sidebar",
+    "entrypoint": "/app/cards/HeyAgentCard.tsx",
+    "objectTypes": ["contacts"]
+  }
+}

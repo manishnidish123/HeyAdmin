@@ -5,6 +5,7 @@ import { HubSpotOAuthClient } from './oauth';
 import { createTokenManager, type TokenManager } from './token-manager';
 
 export * from './oauth';
+export * from './signature';
 export * from './token-manager';
 
 export interface HubSpotServices {

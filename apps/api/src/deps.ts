@@ -38,6 +38,10 @@ declare global {
     interface Request {
       auth?: AuthContext;
       tenant?: TenantAccess;
+      /** Raw request body bytes (set by the JSON parser), for signature checks. */
+      rawBody?: Buffer;
+      /** Set by the HubSpot signature check; the only trustworthy source of the portal ID. */
+      hubspotPortalId?: bigint;
     }
   }
 }

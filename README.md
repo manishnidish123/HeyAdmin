@@ -200,3 +200,31 @@ automated tests can only simulate):
 
 Tests added: `sync.int.test.ts` (30), `sync-queue.int.test.ts` (3), `packages/sync` unit (11),
 `hubspot.test.tsx` web (+2).
+
+## Phase 9: HubSpot App Home and contact card
+
+Automated: signature unit tests (`packages/hubspot-client`), 12 API tests (`extension.int.test.ts`: signatures,
+two-company card isolation, notes never exposed, Marketplace claim flow), and `tsc` + ESLint + `hs project validate`
+for the HubSpot UI code (run `npm install` in `hubspot/project/src/app/cards` and `.../pages` first, then `npx tsc --noEmit`
+and `npx eslint .` in each).
+
+Manual test in your developer test account (HubSpot UI can only be checked inside HubSpot):
+
+1. From `hubspot/project`, run `hs project upload` **to account 47342453 only**. Open the build in HubSpot if it asks to
+   deploy. (`hs project dev` is not needed.)
+2. Run `docker compose up -d`, `pnpm dev:api`, `pnpm dev:worker`, `pnpm dev:web` and your ngrok tunnel (see Phase 7).
+   The card and page call `https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/extension/...`, so the tunnel
+   must point at the API for these calls: `ngrok http 5173` works because Vite proxies `/api` to the API.
+3. Make sure a lead has synced (Phase 8) so a HubSpot contact exists, and log a visit on that lead.
+4. In HubSpot, open that contact. Choose **Customize** on the record, add a card, filter the library by **App**, pick
+   **Hey! Agent**, save. The sidebar card shows the lead name, sync status, status, assigned agent, territory, the next
+   follow-up and recent visits, with an **Open in Hey! Agent** link. Visit notes are not shown.
+5. Open a contact that was created in HubSpot (not from Hey! Agent): "Not a Hey! Agent lead".
+6. Open the Hey! Agent app page in HubSpot (the app's **Home** page): it shows your workspace name, synced / waiting /
+   failed counts and links back to Hey! Agent.
+7. Disconnect HubSpot in Hey! Agent and reload the card: "Hey! Agent is not connected". Reconnect afterwards.
+8. If something is blank, `hs project logs` shows UI extension errors, and the API log shows `rejected unsigned HubSpot call`
+   if a signature did not verify (check `HUBSPOT_CLIENT_SECRET` and `PUBLIC_API_URL`).
+
+The Marketplace "pending install" screen (**Get setup link**) needs a real Marketplace-style install, so it is covered by
+the automated tests for now.

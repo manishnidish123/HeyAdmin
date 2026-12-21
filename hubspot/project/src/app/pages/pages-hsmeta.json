@@ -1,0 +1,7 @@
+{
+  "uid": "hey_agent_page",
+  "type": "page",
+  "config": {
+    "entrypoint": "/app/pages/Pages.tsx"
+  }
+}

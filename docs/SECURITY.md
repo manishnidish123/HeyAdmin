@@ -64,6 +64,20 @@ OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to us
   status and HubSpot's correlation ID are kept for support.
 - **Recovery sweep** uses one `SECURITY DEFINER` function that returns IDs only (see DATABASE.md).
 
+### HubSpot UI extensions (Phase 9, implemented)
+
+- **Authentication is the signature, not a session.** `/hubspot/extension/*` accepts only requests signed by HubSpot
+  with our client secret (v3, 5 minute window, constant-time compare, raw body). Cookies are ignored; the routes sit
+  outside the CSRF guard because nothing there trusts a cookie. Unsigned, wrongly signed, stale and tampered requests
+  (portal, object ID or body changed after signing) are rejected and logged without secrets.
+- **Portal comes only from the verified URL**, then resolves to one company through the `installation_by_portal`
+  policy; all reads are tenant-scoped. Tested with two companies that share the same HubSpot contact ID.
+- **Data minimisation:** the card shows data already synced into HubSpot plus visit outcomes and agent names. Visit
+  notes, emails and phone numbers of leads are not returned.
+- **Claim links** are issued only on a signed POST and travel in the URL fragment (see HUBSPOT-INTEGRATION.md for the
+  residual risk).
+- The signed URL is rebuilt from `PUBLIC_API_URL`, so a forged `Host` header cannot influence verification.
+
 ## 6. Logging & audit
 
 pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.

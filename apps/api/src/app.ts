@@ -13,6 +13,7 @@ import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { agentsRoutes } from './modules/agents/agents.routes';
 import { followUpsRoutes, leadsRoutes, visitsRoutes } from './modules/leads/leads.routes';
 import { territoriesRoutes } from './modules/territories/territories.routes';
+import { extensionRoutes } from './modules/hubspot-extension/extension.routes';
 import { hubspotCallbackRoutes, hubspotTenantRoutes } from './modules/hubspot/hubspot.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
 
@@ -30,7 +31,15 @@ export function createApp(input: AppDeps) {
   // Only trust X-Forwarded-For when we really sit behind that many proxies (ngrok, load balancer).
   app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
-  app.use(express.json({ limit: '100kb' }));
+  // Keep the exact bytes of the body: HubSpot signs those, and re-serialised JSON would not match.
+  app.use(
+    express.json({
+      limit: '100kb',
+      verify: (req, _res, buf) => {
+        (req as express.Request).rawBody = buf;
+      },
+    }),
+  );
   app.use(cookieParser());
 
   // Liveness: process is up. Readiness: the database answers.
@@ -68,6 +77,8 @@ export function createApp(input: AppDeps) {
   tenantRouter.use('/follow-ups', followUpsRoutes(deps));
   api.use('/t/:tenantId', tenantRouter);
 
+  // Signed calls from HubSpot UI extensions: no cookies, no CSRF guard, verified by signature.
+  app.use('/api/v1/hubspot/extension', extensionRoutes(deps));
   app.use('/api/v1', api);
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
