@@ -91,3 +91,21 @@ Public / session routes for the invitee:
 | POST   | `/me/accept-invitation`   | `{ token }`; signed in as the invited email only (403 `INVITATION_EMAIL_MISMATCH` otherwise); switches the active workspace |
 
 Invitation links: `${WEB_URL}/accept-invitation?token=...`, valid 7 days, single use. Max 50 pending per company.
+
+### Territories (Phase 5)
+
+Under `/t/:tid/territories`. Reads need `territories:read`, writes `territories:write` (admin only).
+
+| Method | Path                    | Notes                                                                                                          |
+| ------ | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| GET    | `/`                     | Admin: all. Field agent: only assigned. `{ territories[] }` with `agentCount`                                  |
+| GET    | `/:id`                  | Includes `agents[]` for admins (empty for agents). Unassigned territory: 404 for a field agent                 |
+| POST   | `/`                     | `{ name, description?, centerLat?, centerLng?, radiusM? }`. Area is all-or-nothing. 409 `TERRITORY_NAME_TAKEN` |
+| PATCH  | `/:id`                  | Partial. Touching any area field requires all three (null clears the area)                                     |
+| DELETE | `/:id`                  | Soft delete + unassign. 409 `TERRITORY_HAS_LEADS` (with `details.leads`) while active leads remain             |
+| POST   | `/:id/agents`           | `{ memberId }`, idempotent, 204. Member must be ACTIVE (409 `MEMBER_NOT_ACTIVE`)                               |
+| DELETE | `/:id/agents/:memberId` | 204, or 404 if not assigned                                                                                    |
+
+Validation: name 2-80 chars, unique per company case-insensitively among non-deleted territories;
+latitude -90..90, longitude -180..180, radius 1..1,000,000 m. Assignment is managed from the
+territory side only (the earlier draft's `/agents/:id/territories/:territoryId` was dropped as redundant).

@@ -105,3 +105,23 @@ Manual test (servers running as in Phase 3; Mailpit at http://localhost:8025):
 Tests: `apps/api/src/test/agents.int.test.ts` (18 tests: permissions, cross-tenant 404s,
 single-use and simultaneous accept, expiry, email binding, last-admin guard, audit) and
 `apps/web/src/pages/agents.test.tsx`.
+
+## Phase 5: territories
+
+Manual test (as admin unless stated):
+
+1. Open **Territories**, click **New territory**. Try a name of one letter, then a latitude without a
+   longitude and radius: both are rejected with inline messages. Create "North Zone" with a name only.
+2. Create "South Zone" with latitude 51.5, longitude -0.12, radius 5000 (shows "5.0 km radius").
+3. Create "north zone" again: refused as a duplicate name (case-insensitive).
+4. Open a territory. **Edit** it, clear the map fields, save. Then **Assign** an agent from the
+   dropdown (deactivated and already-assigned people are not offered). **Remove** them again.
+5. Sign in as that agent in another browser profile: Territories shows only their assigned
+   territories, with no create/edit/delete or colleague details. Typing another territory's URL shows
+   "does not exist or you do not have access".
+6. Delete a territory (confirm dialog). Deleting one that still has active leads is refused; lead
+   management itself arrives in Phase 6, so this is covered by automated tests for now.
+
+Tests: `apps/api/src/test/territories.int.test.ts` (19: validation, unique names, visibility,
+agent assignment rules, cross-company isolation, delete guard, audit) and
+`apps/web/src/pages/territories.test.tsx` (8).

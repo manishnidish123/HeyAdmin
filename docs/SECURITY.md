@@ -55,3 +55,15 @@ Managed Postgres PITR, daily snapshots, quarterly restore drill; RPO ≤ 5 min, 
   deactivation blocks access at once (every tenant request re-checks membership status).
 - Audit events: `invitation.created|revoked|accepted`, `member.updated|activated|deactivated`.
 - Login `?next=` accepts only same-site relative paths (open-redirect guard).
+
+## Territories (Phase 5)
+
+- Every query runs in `withTenant` (RLS) and also filters by `tenantId`. Assigning a member from
+  another company is rejected by the service (404) and, as a second layer, by the composite foreign
+  keys on `agent_territories`.
+- Field agents are narrowed in the service layer to assigned territories (the RBAC map alone only
+  says they may read). An unassigned territory returns 404, not 403, so its existence is not revealed.
+  Agents never receive colleagues' names or emails.
+- Deleting is refused while active leads reference the territory (no orphaned references).
+- Audit events: `territory.created|updated|deleted|agent_assigned|agent_unassigned` (repeat
+  assignments are not re-audited).

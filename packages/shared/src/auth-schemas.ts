@@ -70,3 +70,58 @@ export const updateMemberSchema = z
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
 export type InviteAgentInput = z.infer<typeof inviteAgentSchema>;
+
+const latitude = z.number().min(-90).max(90);
+const longitude = z.number().min(-180).max(180);
+
+const territoryFields = {
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(80),
+  description: z.string().trim().max(500).nullable(),
+  centerLat: latitude.nullable(),
+  centerLng: longitude.nullable(),
+  radiusM: z.number().int().min(1).max(1_000_000).nullable(),
+};
+
+/** A map area is optional, but if given it must be complete: centre point and radius together. */
+const completeArea = (v: { centerLat?: unknown; centerLng?: unknown; radiusM?: unknown }) => {
+  const set = [v.centerLat, v.centerLng, v.radiusM].filter((x) => x != null).length;
+  return set === 0 || set === 3;
+};
+const areaMessage = {
+  message: 'Provide latitude, longitude and radius together, or none of them',
+  path: ['centerLat'],
+};
+
+export const createTerritorySchema = z
+  .object({
+    name: territoryFields.name,
+    description: territoryFields.description.optional(),
+    centerLat: territoryFields.centerLat.optional(),
+    centerLng: territoryFields.centerLng.optional(),
+    radiusM: territoryFields.radiusM.optional(),
+  })
+  .refine(completeArea, areaMessage);
+
+export const updateTerritorySchema = z
+  .object({
+    name: territoryFields.name,
+    description: territoryFields.description,
+    centerLat: territoryFields.centerLat,
+    centerLng: territoryFields.centerLng,
+    radiusM: territoryFields.radiusM,
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update')
+  .refine(
+    // A patch touching any area field must set them all (or clear them all).
+    (v) => {
+      const keys = ['centerLat', 'centerLng', 'radiusM'] as const;
+      const touched = keys.filter((k) => k in v);
+      return touched.length === 0 || (touched.length === 3 && completeArea(v));
+    },
+    areaMessage,
+  );
+
+export const assignAgentSchema = z.object({ memberId: z.uuid() });
+
+export type CreateTerritoryInput = z.infer<typeof createTerritorySchema>;

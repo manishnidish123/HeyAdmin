@@ -3,7 +3,7 @@ import { Navigate, Route, Routes } from 'react-router';
 import { AuthLayout } from './components/AuthLayout';
 import { Alert } from './components/ui/alert';
 import { Skeleton } from './components/ui/skeleton';
-import { useMe } from './lib/queries';
+import { useMe, type Membership } from './lib/queries';
 import { AcceptInvitationPage } from './pages/AcceptInvitation';
 import { ForgotPasswordPage } from './pages/ForgotPassword';
 import { LandingPage } from './pages/Landing';
@@ -16,6 +16,12 @@ import { VerifyEmailPage } from './pages/VerifyEmail';
 // The signed-in app is split into its own chunk: marketing and auth pages stay small.
 const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
 const AgentsPage = lazy(() => import('./pages/Agents').then((m) => ({ default: m.AgentsPage })));
+const TerritoriesPage = lazy(() =>
+  import('./pages/Territories').then((m) => ({ default: m.TerritoriesPage })),
+);
+const TerritoryDetailPage = lazy(() =>
+  import('./pages/TerritoryDetail').then((m) => ({ default: m.TerritoryDetailPage })),
+);
 const DashboardPage = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
@@ -70,6 +76,19 @@ function DashboardRoute() {
   ) : null;
 }
 
+function MembershipRoute({
+  page: Page,
+}: {
+  page: React.ComponentType<{ membership: Membership }>;
+}) {
+  const membership = useActiveMembership();
+  return membership ? (
+    <Suspense fallback={<Skeleton aria-busy="true" className="h-8 w-64" />}>
+      <Page membership={membership} />
+    </Suspense>
+  ) : null;
+}
+
 /** Admin-only page. The API enforces this too; redirecting is just the friendly path. */
 function AgentsRoute() {
   const membership = useActiveMembership();
@@ -95,6 +114,8 @@ export function App() {
       <Route path="/app" element={<ProtectedApp />}>
         <Route index element={<DashboardRoute />} />
         <Route path="agents" element={<AgentsRoute />} />
+        <Route path="territories" element={<MembershipRoute page={TerritoriesPage} />} />
+        <Route path="territories/:id" element={<MembershipRoute page={TerritoryDetailPage} />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

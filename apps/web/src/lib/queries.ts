@@ -93,8 +93,37 @@ export interface InvitationPreview {
   hasAccount: boolean;
 }
 
-export const useAgents = (tenantId: string) =>
+export const useAgents = (tenantId: string, enabled = true) =>
   useQuery({
     queryKey: ['agents', tenantId],
     queryFn: () => api.get<AgentsData>(`/t/${tenantId}/agents`),
+    enabled,
+  });
+
+export interface Territory {
+  id: string;
+  name: string;
+  description: string | null;
+  centerLat: number | null;
+  centerLng: number | null;
+  radiusM: number | null;
+  agentCount: number;
+  createdAt: string;
+}
+export interface TerritoryDetail extends Territory {
+  /** Empty for field agents: colleagues' details are admin-only. */
+  agents: { memberId: string; name: string; email: string; status: string }[];
+}
+
+export const useTerritories = (tenantId: string) =>
+  useQuery({
+    queryKey: ['territories', tenantId],
+    queryFn: () => api.get<{ territories: Territory[] }>(`/t/${tenantId}/territories`),
+  });
+
+export const useTerritory = (tenantId: string, id: string) =>
+  useQuery({
+    queryKey: ['territory', tenantId, id],
+    queryFn: () => api.get<TerritoryDetail>(`/t/${tenantId}/territories/${id}`),
+    retry: false,
   });

@@ -39,7 +39,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard },
   { label: 'Leads', icon: UserSearch },
-  { label: 'Territories', icon: Map },
+  { label: 'Territories', to: '/app/territories', icon: Map },
   { label: 'Agents', to: '/app/agents', icon: Users, adminOnly: true },
 ];
 
@@ -53,7 +53,7 @@ function NavList({ role, onNavigate }: { role: Membership['role']; onNavigate?: 
             {item.to ? (
               <NavLink
                 to={item.to}
-                end
+                end={item.to === '/app'}
                 onClick={onNavigate}
                 className={({ isActive }) =>
                   cn(
