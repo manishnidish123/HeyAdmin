@@ -2,7 +2,7 @@ import type { Logger } from 'pino';
 import type { Env } from '@hey-agent/config';
 import type { Database } from '@hey-agent/database';
 import type { HubSpotServices } from '@hey-agent/hubspot-client';
-import type { SyncQueue } from '@hey-agent/sync';
+import type { SyncQueue, WebhookQueue } from '@hey-agent/sync';
 import type { EmailProvider } from './email/provider';
 
 /** Everything the app needs, injected so tests can supply a test database and fake email. */
@@ -15,6 +15,8 @@ export interface AppDeps {
   hubspot?: HubSpotServices | null;
   /** Queue the worker consumes. Optional: without it, jobs wait in the database for the sweeper. */
   syncQueue?: SyncQueue;
+  /** Queue for HubSpot webhook batches; without it the webhook endpoint answers 503 so HubSpot retries. */
+  webhookQueue?: WebhookQueue;
   /** Per-IP limits for auth endpoints. Tests raise these. */
   authRateLimit?: { windowMs: number; limit: number };
 }

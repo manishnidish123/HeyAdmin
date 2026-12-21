@@ -6,7 +6,7 @@ import { hashPassword } from '@hey-agent/auth';
 import { parseEnv } from '@hey-agent/config';
 import { createDatabase, type Database } from '@hey-agent/database';
 import { createHubSpotServices } from '@hey-agent/hubspot-client';
-import type { SyncQueue } from '@hey-agent/sync';
+import type { SyncQueue, WebhookQueue } from '@hey-agent/sync';
 import { createApp } from '../app';
 import type { AppDeps } from '../deps';
 import { FAKE_CLIENT_ID, FAKE_CLIENT_SECRET } from './fake-hubspot';
@@ -54,6 +54,8 @@ export function createTestContext(
   hubspotBaseUrl?: string,
   /** Queue that receives sync jobs (tests use an in-memory one). */
   syncQueue?: SyncQueue,
+  /** Queue that receives HubSpot webhook batches. */
+  webhookQueue?: WebhookQueue,
 ): TestContext {
   const { appUrl, ownerUrl } = testDbUrls();
   const db = createDatabase(appUrl);
@@ -81,6 +83,7 @@ export function createTestContext(
     logger: pino({ level: 'silent' }),
     authRateLimit,
     ...(syncQueue ? { syncQueue } : {}),
+    ...(webhookQueue ? { webhookQueue } : {}),
   };
   const app = createApp(deps);
   return {

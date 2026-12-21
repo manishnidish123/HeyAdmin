@@ -36,6 +36,7 @@ const FollowUpsPage = lazy(() =>
   import('./pages/FollowUps').then((m) => ({ default: m.FollowUpsPage })),
 );
 const HubSpotPage = lazy(() => import('./pages/HubSpot').then((m) => ({ default: m.HubSpotPage })));
+const ReportsPage = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsPage })));
 const DashboardPage = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
@@ -150,6 +151,7 @@ export function App() {
         <Route path="leads/new" element={<MembershipRoute page={LeadNewPage} />} />
         <Route path="leads/:id" element={<MembershipRoute page={LeadDetailPage} />} />
         <Route path="leads/:id/edit" element={<MembershipRoute page={LeadEditPage} />} />
+        <Route path="reports" element={<MembershipRoute page={ReportsPage} />} />
         <Route path="follow-ups" element={<MembershipRoute page={FollowUpsPage} />} />
         <Route path="territories" element={<MembershipRoute page={TerritoriesPage} />} />
         <Route path="territories/:id" element={<MembershipRoute page={TerritoryDetailPage} />} />

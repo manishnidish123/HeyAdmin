@@ -3,6 +3,8 @@ import { Redis } from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createBullQueue,
+  createBullWebhookQueue,
+  createWebhookWorker,
   createSyncWorker,
   HubSpotContacts,
   MemoryRateLimiter,
@@ -125,5 +127,47 @@ describe('Redis rate limiter', () => {
     expect(Math.max(...results)).toBeGreaterThan(0);
     expect(Math.max(...results)).toBeLessThanOrEqual(10_000);
     expect(await limiter.acquire(other)).toBe(0);
+  });
+});
+
+describe('BullMQ webhook queue', () => {
+  it('delivers a queued batch to the worker, and a repeated delivery is applied once', async () => {
+    const c = await connectedCompany('Queue Webhook');
+    const lead = await ctx.owner.lead.create({
+      data: {
+        tenantId: c.tenantId,
+        createdById: c.memberId,
+        firstName: 'Hook',
+        lastName: 'Queue',
+        hubspotContactId: '31337',
+        syncStatus: 'SYNCED',
+      },
+    });
+    const name = `test-hubspot-webhooks-${randomUUID().slice(0, 8)}`;
+    const wq = createBullWebhookQueue(redis, name);
+    const worker = createWebhookWorker(
+      redis,
+      { db: ctx.db, logger: { info() {}, warn() {}, error() {} } },
+      { queueName: name },
+    );
+    try {
+      const events = [
+        { eventId: 1, portalId: c.portal, subscriptionType: 'contact.deletion', objectId: 31337 },
+      ];
+      await wq.enqueue(events);
+      await wq.enqueue(events); // HubSpot retry of the same batch
+      await waitFor(async () => {
+        const row = await ctx.owner.lead.findUnique({ where: { id: lead.id } });
+        return row?.hubspotContactId === null;
+      });
+      expect(
+        await ctx.owner.auditLog.count({
+          where: { tenantId: c.tenantId, action: 'hubspot.contact_deleted' },
+        }),
+      ).toBe(1);
+    } finally {
+      await worker.close();
+      await wq.close();
+    }
   });
 });

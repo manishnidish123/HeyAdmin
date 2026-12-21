@@ -283,3 +283,39 @@ export const useSyncOverview = (tenantId: string, enabled: boolean) =>
     // Jobs finish in the background, so keep the page fresh while it is open.
     refetchInterval: 10_000,
   });
+
+export type ReportName =
+  'agent-leads' | 'territory-leads' | 'lead-status' | 'visits' | 'follow-ups' | 'sync';
+export interface ReportData {
+  name: ReportName;
+  title: string;
+  columns: { key: string; label: string }[];
+  rows: Record<string, string | number | boolean | null>[];
+  truncated: boolean;
+  range: { from: string | null; to: string | null };
+}
+export interface ReportRange {
+  from?: string;
+  to?: string;
+}
+export const reportPath = (
+  tenantId: string,
+  name: ReportName,
+  range: ReportRange,
+  format?: 'csv',
+) => {
+  const params = new URLSearchParams();
+  if (range.from) params.set('from', range.from);
+  if (range.to) params.set('to', range.to);
+  if (format) params.set('format', format);
+  const qs = params.toString();
+  return `/t/${tenantId}/reports/${name}${qs ? `?${qs}` : ''}`;
+};
+export const useReport = (tenantId: string, name: ReportName, range: ReportRange, enabled = true) =>
+  useQuery({
+    queryKey: ['report', tenantId, name, range],
+    queryFn: () => api.get<ReportData>(reportPath(tenantId, name, range)),
+    placeholderData: (prev) => prev,
+    retry: false,
+    enabled,
+  });

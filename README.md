@@ -228,3 +228,25 @@ Manual test in your developer test account (HubSpot UI can only be checked insid
 
 The Marketplace "pending install" screen (**Get setup link**) needs a real Marketplace-style install, so it is covered by
 the automated tests for now.
+
+## Phase 10: reports, webhooks and lifecycle
+
+Automated: `pnpm test` (reports 13, webhooks and daily check 14, real BullMQ webhook queue 1, web 4, signatures 6 more unit tests).
+
+Manual test:
+
+1. **Reports.** Sign in as an admin: open **Reports**. Pick each report (leads by agent, territory, status; visits; follow-ups;
+   HubSpot sync problems). Set a **From**/**To** date and see the numbers change; a From after To shows a warning. Click
+   **Export CSV**: a file downloads and opens in Excel/Sheets. Sign in as a field agent: the menu has Reports, the numbers
+   cover only your leads and visits, and "HubSpot sync problems" is not listed.
+2. **Webhook subscription.** `hubspot/project` now has `src/app/webhooks/webhooks-hsmeta.json` (contact deleted and contact
+   merged). Run `hs project upload` **to account 47342453 only** (and deploy the build if asked), keep `pnpm dev:api`,
+   `pnpm dev:worker`, `pnpm dev:web` and the ngrok tunnel running.
+3. In HubSpot, **delete** the contact of a lead that has synced. Within about a minute the lead in Hey! Agent shows
+   **Not synced** and the contact card no longer finds it; edit the lead and a new contact is created. In HubSpot,
+   **merge** two synced contacts: both leads now link to the surviving contact.
+4. **Uninstall detection.** In HubSpot go to Settings > Integrations > Connected apps > Hey! Agent > Uninstall. HubSpot sends
+   no event for this, so within 6 hours (or immediately after you restart `pnpm dev:worker`, which runs the check at start)
+   the HubSpot page in Hey! Agent shows **Access revoked**. Click **Connect HubSpot** to reconnect.
+5. If webhooks do not arrive: `hs project logs`, and the API log line `rejected unsigned HubSpot webhook` means the signature
+   did not verify (check `HUBSPOT_CLIENT_SECRET` and `PUBLIC_API_URL`).

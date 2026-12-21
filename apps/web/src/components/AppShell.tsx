@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  BarChart3,
   Building2,
   CalendarClock,
   ChevronDown,
@@ -43,6 +44,7 @@ const NAV: NavItem[] = [
   { label: 'Leads', to: '/app/leads', icon: UserSearch },
   { label: 'Follow-ups', to: '/app/follow-ups', icon: CalendarClock },
   { label: 'Territories', to: '/app/territories', icon: Map },
+  { label: 'Reports', to: '/app/reports', icon: BarChart3 },
   { label: 'Agents', to: '/app/agents', icon: Users, adminOnly: true },
   { label: 'HubSpot', to: '/app/hubspot', icon: Link2, adminOnly: true },
 ];

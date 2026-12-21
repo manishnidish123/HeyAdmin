@@ -1,0 +1,24 @@
+{
+  "uid": "hey_agent_webhooks",
+  "type": "webhooks",
+  "config": {
+    "settings": {
+      "targetUrl": "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/webhooks",
+      "maxConcurrentRequests": 10
+    },
+    "subscriptions": {
+      "crmObjects": [],
+      "legacyCrmObjects": [
+        {
+          "subscriptionType": "contact.deletion",
+          "active": true
+        },
+        {
+          "subscriptionType": "contact.merge",
+          "active": true
+        }
+      ],
+      "hubEvents": []
+    }
+  }
+}

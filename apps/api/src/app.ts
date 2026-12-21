@@ -13,6 +13,8 @@ import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { agentsRoutes } from './modules/agents/agents.routes';
 import { followUpsRoutes, leadsRoutes, visitsRoutes } from './modules/leads/leads.routes';
 import { territoriesRoutes } from './modules/territories/territories.routes';
+import { reportsRoutes } from './modules/reports/reports.routes';
+import { webhookRoutes } from './modules/hubspot-webhooks/webhooks.routes';
 import { extensionRoutes } from './modules/hubspot-extension/extension.routes';
 import { hubspotCallbackRoutes, hubspotTenantRoutes } from './modules/hubspot/hubspot.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
@@ -72,6 +74,7 @@ export function createApp(input: AppDeps) {
   tenantRouter.use('/agents', agentsRoutes(deps));
   tenantRouter.use('/territories', territoriesRoutes(deps));
   tenantRouter.use('/hubspot', hubspotTenantRoutes(deps));
+  tenantRouter.use('/reports', reportsRoutes(deps));
   tenantRouter.use('/leads', leadsRoutes(deps));
   tenantRouter.use('/visits', visitsRoutes(deps));
   tenantRouter.use('/follow-ups', followUpsRoutes(deps));
@@ -79,6 +82,7 @@ export function createApp(input: AppDeps) {
 
   // Signed calls from HubSpot UI extensions: no cookies, no CSRF guard, verified by signature.
   app.use('/api/v1/hubspot/extension', extensionRoutes(deps));
+  app.use('/api/v1/hubspot/webhooks', webhookRoutes(deps));
   app.use('/api/v1', api);
   app.use((_req, res) => {
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });

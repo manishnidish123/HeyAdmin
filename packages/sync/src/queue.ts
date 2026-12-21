@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { DelayedError, Queue, Worker, type Job } from 'bullmq';
 import type { Redis } from 'ioredis';
 import type { Database } from '@hey-agent/database';
 import { processSyncJob, type SyncDeps, type SyncLogger } from './processor';
+import { processWebhookEvents, type WebhookDeps, type WebhookEvent } from './webhooks';
 
 export const QUEUE_NAME = 'hubspot-sync';
 
@@ -95,4 +97,59 @@ export function startSweeper(
   const timer = setInterval(() => void tick(), everyMs);
   void tick();
   return () => clearInterval(timer);
+}
+
+// ───────────────────────────── Webhooks ─────────────────────────────
+
+export const WEBHOOK_QUEUE_NAME = 'hubspot-webhooks';
+
+/** What the webhook endpoint needs from the queue. Tests substitute an in-memory version. */
+export interface WebhookQueue {
+  enqueue(events: WebhookEvent[]): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function createBullWebhookQueue(
+  connection: Redis,
+  queueName = WEBHOOK_QUEUE_NAME,
+): WebhookQueue {
+  const queue = new Queue<{ events: WebhookEvent[] }>(queueName, { connection });
+  return {
+    async enqueue(events) {
+      // HubSpot re-delivers a batch with the same event IDs when it retries: same job ID.
+      const ids = events.map((e) => e.eventId).filter((id) => id !== undefined);
+      const jobId =
+        ids.length === events.length
+          ? createHash('sha256').update(ids.map(String).sort().join(',')).digest('hex')
+          : undefined;
+      await queue.add(
+        'webhook-batch',
+        { events },
+        {
+          attempts: 5,
+          backoff: { type: 'exponential', delay: 5_000 },
+          removeOnComplete: true,
+          removeOnFail: { age: 7 * 24 * 3600 },
+          ...(jobId ? { jobId } : {}),
+        },
+      );
+    },
+    close: () => queue.close(),
+  };
+}
+
+export function createWebhookWorker(
+  connection: Redis,
+  deps: WebhookDeps,
+  options: { concurrency?: number; queueName?: string } = {},
+): Worker<{ events: WebhookEvent[] }> {
+  const worker = new Worker<{ events: WebhookEvent[] }>(
+    options.queueName ?? WEBHOOK_QUEUE_NAME,
+    async (job) => processWebhookEvents(deps, job.data.events),
+    { connection, concurrency: options.concurrency ?? 5 },
+  );
+  worker.on('failed', (job, err) =>
+    deps.logger.error({ jobId: job?.id, err: err.message }, 'webhook batch failed'),
+  );
+  return worker;
 }

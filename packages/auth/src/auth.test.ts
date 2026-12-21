@@ -58,6 +58,7 @@ describe('rbac', () => {
   it('lets field agents capture customers and visits', () => {
     expect(can('FIELD_AGENT', 'leads:write')).toBe(true);
     expect(can('FIELD_AGENT', 'visits:write')).toBe(true);
+    expect(can('FIELD_AGENT', 'reports:view')).toBe(true);
   });
 });
 

@@ -78,6 +78,22 @@ OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to us
   residual risk).
 - The signed URL is rebuilt from `PUBLIC_API_URL`, so a forged `Host` header cannot influence verification.
 
+### Reports and webhooks (Phase 10, implemented)
+
+- **Reports are scoped in the query, not the page:** admins get company-wide figures, agents only rows built from their own
+  leads/visits (deleted leads never count); the sync report is admin-only. All queries run under tenant RLS.
+- **CSV:** exports are audited; cells that start with `= + - @` (or tab/CR) are prefixed with `'` so spreadsheets do not run
+  them as formulas; downloads are `no-store`. Agents can export only what they can see.
+- **Webhook endpoint:** outside cookies and CSRF, authenticated only by HubSpot's signature over the raw body (v3 with a
+  5 minute window; legacy v1 accepted if no v3 header, safe because handlers are idempotent). The URL used for verification
+  is built from `PUBLIC_API_URL`, never the Host header. Bad signatures are rejected before parsing the events, logged without
+  payload.
+- **Minimal retention:** only ID fields of an event are queued; HubSpot property values in the payload are discarded on arrival.
+- **Portal -> company** by the verified payload's portal ID through `withPortal`; an event can never touch another company.
+  Tested with colliding contact IDs across two companies.
+- **Daily connection check** uses a `SECURITY DEFINER` function that returns tenant IDs only (see DATABASE.md); it never reads
+  tokens or leads across tenants.
+
 ## 6. Logging & audit
 
 pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.

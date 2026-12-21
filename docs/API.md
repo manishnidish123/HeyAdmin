@@ -37,7 +37,21 @@ POST `/t/:tid/leads/:id/visits` · GET `/leads/:id/visits` · PATCH `/visits/:id
 
 ## Dashboard & reports (CA all; FA own)
 
-GET `/t/:tid/dashboard` · GET `/t/:tid/reports/{agent-leads|territory-leads|lead-status|visits|follow-ups|sync}` (+ CSV export, audited)
+GET `/t/:tid/dashboard`
+
+### Reports (Phase 10)
+
+`GET /t/:tid/reports/:name[?from=YYYY-MM-DD][&to=YYYY-MM-DD][&format=csv]`, permission `reports:view`
+(both roles). Names: `agent-leads`, `territory-leads`, `lead-status`, `visits`, `follow-ups`, `sync`.
+
+- Company admins see the whole company; field agents see only their own assigned leads and their own visits.
+  `sync` (HubSpot sync problems) is admin-only (403 for agents).
+- `from`/`to` are inclusive UTC dates; lead reports filter on creation date, `visits` on visit date;
+  `follow-ups` and `sync` are live snapshots and ignore them. `from` after `to` is 400.
+- JSON: `{name, title, columns[{key,label}], rows[], truncated, range}` (at most 5000 rows).
+- `format=csv`: UTF-8 CSV attachment (`heyagent-<name>-<date>.csv`, BOM, CRLF), spreadsheet formulas neutralised
+  (cells starting `= + - @` get a leading `'`), `Cache-Control: no-store`. Every export is audited
+  (`report.exported` with report name and row count); plain views are not.
 
 ## HubSpot (CA)
 
@@ -81,6 +95,14 @@ Phase 9, under `/api/v1/hubspot/extension` (every call must carry a valid v3 sig
 | POST   | /home/claim-link  | `{url}` with a one-time token in the fragment; 404 `NOTHING_PENDING`, 409 `ALREADY_CONNECTED`                                |
 
 All responses are `Cache-Control: no-store`. The card never returns visit notes.
+
+### Webhooks (Phase 10)
+
+`POST /api/v1/hubspot/webhooks`: HubSpot delivery, a JSON array of events (at most 500). Authenticated by
+`X-HubSpot-Signature-v3` + `X-HubSpot-Request-Timestamp` (5 minute window) over the raw body, or, if no v3 header is
+sent, the legacy `X-HubSpot-Signature` (SHA-256 of client secret + body). Responses: `200 {accepted}` once queued;
+401 bad signature; 400 body is not an array; 503 `QUEUE_UNAVAILABLE` (HubSpot retries). Events without a `portalId`
+or event type are skipped rather than failing the batch.
 
 POST `/hubspot/webhooks` (v3 signature) · GET/POST `/hubspot/extension/*` for App Home & contact card (v3 signature; tenant resolved from verified portalId).
 

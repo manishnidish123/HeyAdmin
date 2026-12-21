@@ -160,6 +160,34 @@ Scaffolded with `hs project add --features card page` (platform 2026.09), valida
 
 v3: HMAC-SHA256 of `method + uri + body + timestamp` using the client secret, base64; compare constant-time; reject timestamps older than 5 min; URI has specific percent-escapes decoded. **Use the raw body bytes**, not re-serialized JSON (HubSpot's sample uses `JSON.stringify(body)`, which can break). Webhook endpoint verifies → enqueues to `hubspot-webhooks` → returns 2xx fast. One `targetUrl` per app, so events are routed by `portalId` inside the worker.
 
+### Implementation status (Phase 10)
+
+- **Component:** `hubspot/project/src/app/webhooks/webhooks-hsmeta.json` (scaffolded with
+  `hs project add --features webhooks`, checked with `hs project validate`): target
+  `https://<API>/api/v1/hubspot/webhooks`, `legacyCrmObjects` subscriptions `contact.deletion` and `contact.merge`
+  (both `active`). Needs only `crm.objects.contacts.read`, already requested. The target URL is a fixed string in
+  the file: change it when the API moves, then re-upload.
+- **Receive fast, process later:** the endpoint verifies the signature over the raw bytes, keeps only
+  `{eventId, portalId, subscriptionType, objectId, primaryObjectId, mergedObjectIds, occurredAt}` (no property
+  values), enqueues on BullMQ `hubspot-webhooks` (job ID = hash of the event IDs, so HubSpot's retry of the same
+  batch is not applied twice) and answers 200. If the queue is down it answers 503 so HubSpot retries.
+- **Handlers** (idempotent; company found from the portal's ACTIVE installation, then tenant RLS):
+  `contact.deletion` unlinks the lead (contact ID cleared, sync status Not synced; the lead is kept and its next edit
+  creates a new contact); `contact.merge` points leads at the surviving contact. Other types are ignored. Events for
+  unknown or disconnected portals are dropped (still 2xx). Audited as `hubspot.contact_deleted` / `hubspot.contact_merged`.
+- **Lifecycle (uninstall):** HubSpot's docs deliver app install/uninstall events only through the webhooks **journal**
+  API (client-credentials token, event types `4-1909196` install / `4-1916193` uninstall), and say those APIs do not work
+  with project feature components. We therefore detect uninstalls by **checking each ACTIVE connection every 6 hours**
+  (and at worker start): a forced token refresh; HubSpot answers `invalid_grant` for an uninstalled/revoked app, which marks
+  the installation REVOKED, deletes the credentials, cancels waiting sync jobs and audits `hubspot.revoked`. A HubSpot
+  outage is not mistaken for an uninstall (only `invalid_grant` revokes). The company then sees "Access revoked" and can
+  reconnect. Instant uninstall events via the journal API are a possible later improvement.
+- **[VERIFY]** Not confirmed in HubSpot's docs for project webhooks: retry count/window, batch size and response timeout
+  (legacy guide: up to 10 retries over 24 h, 5 s timeout, up to 100 events), whether signatures are v3 or legacy (we accept
+  both), `subscriptionType` vs `eventType` field name (we accept both), and `object.deletion`/`object.merge` in
+  `crmObjects` (we use `legacyCrmObjects`, which the docs list for `contact.deletion` and `contact.merge`).
+- **Reports** (Phase 10, `apps/api/src/modules/reports`): see API.md. Not HubSpot-specific.
+
 ## 8. Testing the critical two-portal requirement
 
 - CI: an in-process **fake HubSpot server** with per-portal state; two tenants, two portals; assert leads land only in their portal and credentials never cross.

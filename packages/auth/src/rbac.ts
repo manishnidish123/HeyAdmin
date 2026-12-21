@@ -17,7 +17,8 @@ export const ACTIONS = [
   'leads:delete',
   'visits:write',
   'hubspot:manage',
-  'reports:read',
+  'reports:read', // admin: company-wide reports, including HubSpot sync problems
+  'reports:view', // every member: reports narrowed to their own leads and visits
 ] as const;
 export type Action = (typeof ACTIONS)[number];
 
@@ -27,6 +28,7 @@ const FIELD_AGENT_ACTIONS: readonly Action[] = [
   'leads:read', // narrowed to own leads
   'leads:write',
   'visits:write',
+  'reports:view',
 ];
 
 // Deny by default: a role only gets what is listed here.

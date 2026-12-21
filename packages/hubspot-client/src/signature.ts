@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 
 /** HubSpot rejects requests older than this; so do we. */
 export const MAX_SIGNATURE_AGE_MS = 5 * 60 * 1000;
@@ -75,4 +75,23 @@ export function verifySignatureV3(input: {
   if (expected.length !== given.length || !timingSafeEqual(expected, given))
     return { ok: false, reason: 'mismatch' };
   return { ok: true };
+}
+
+/**
+ * Legacy v1 signature: hex SHA-256 of `clientSecret + rawBody` (no timestamp, so it cannot reject
+ * replays). Only used for webhook deliveries that carry no v3 header; our handlers are idempotent.
+ */
+export function verifySignatureV1(input: {
+  secret: string;
+  rawBody: Uint8Array | string;
+  signature: string | undefined;
+}): boolean {
+  if (!input.signature) return false;
+  const body = typeof input.rawBody === 'string' ? input.rawBody : Buffer.from(input.rawBody);
+  const expected = Buffer.from(
+    createHash('sha256').update(input.secret).update(body).digest('hex'),
+    'utf8',
+  );
+  const given = Buffer.from(input.signature.toLowerCase(), 'utf8');
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }

@@ -6,6 +6,8 @@ import { createHubSpotServices } from '@hey-agent/hubspot-client';
 import {
   createBullQueue,
   createSyncWorker,
+  createWebhookWorker,
+  startReconciler,
   HubSpotContacts,
   RedisRateLimiter,
   startSweeper,
@@ -48,7 +50,10 @@ const worker = hubspot
       queue,
     )
   : null;
+const webhookWorker = createWebhookWorker(connection, { db, logger });
 const stopSweeper = hubspot ? startSweeper(db, queue, logger) : () => {};
+// HubSpot sends no uninstall event to project apps: check each connection's token periodically.
+const stopReconciler = hubspot ? startReconciler({ db, tokens: hubspot.tokens, logger }) : () => {};
 if (worker) logger.info('hubspot sync worker started');
 
 // Graceful shutdown: finish the jobs in flight, then close connections.
@@ -56,6 +61,8 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, async () => {
     logger.info({ signal }, 'shutting down');
     stopSweeper();
+    stopReconciler();
+    await webhookWorker.close();
     await worker?.close();
     await queue.close();
     await connection.quit();

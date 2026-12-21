@@ -90,3 +90,11 @@ errors instead of silently returning nothing. No new tables: Phase 2 already had
 Behaviour of the existing tables: `property_mappings` stores only overrides (one row per field the
 company changed; the rest come from code defaults). `sync_jobs.attempts` counts failed sends
 (rate-limit waits are free); `sync_logs` gets one row per attempt with a redacted error.
+
+## Phase 10 additions
+
+Migration `20261225000000_active_installations`: function `app_list_active_installations(max_rows)` (`SECURITY DEFINER`,
+`row_security = off`, executable by `heyagent_app`) returning only the tenant IDs that have an ACTIVE HubSpot installation.
+The worker's connection check uses it to visit each company, then does everything else through `withTenant`. Like
+`app_list_stale_sync_jobs` (Phase 8) it needs a migration owner that bypasses RLS. No new tables. New audit actions:
+`report.exported`, `hubspot.contact_deleted`, `hubspot.contact_merged`, `hubspot.revoked`.

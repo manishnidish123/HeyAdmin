@@ -3,6 +3,7 @@ import {
   canonicalUri,
   computeSignatureV3,
   MAX_SIGNATURE_AGE_MS,
+  verifySignatureV1,
   verifySignatureV3,
 } from './signature';
 
@@ -67,5 +68,16 @@ describe('HubSpot v3 signature', () => {
     expect(computeSignatureV3({ ...base, uri: encoded })).toBe(
       computeSignatureV3({ ...base, uri: decoded }),
     );
+  });
+
+  it('verifies the legacy v1 signature over the exact body', async () => {
+    const { createHash } = await import('node:crypto');
+    const body = '[{"eventId":1}]';
+    const sig = createHash('sha256').update(`${secret}${body}`).digest('hex');
+    expect(verifySignatureV1({ secret, rawBody: body, signature: sig })).toBe(true);
+    expect(verifySignatureV1({ secret, rawBody: body, signature: sig.toUpperCase() })).toBe(true);
+    expect(verifySignatureV1({ secret, rawBody: `${body} `, signature: sig })).toBe(false);
+    expect(verifySignatureV1({ secret: 'x', rawBody: body, signature: sig })).toBe(false);
+    expect(verifySignatureV1({ secret, rawBody: body, signature: undefined })).toBe(false);
   });
 });
