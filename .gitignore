@@ -11,3 +11,5 @@ test-results/
 hubspot/project/node_modules/
 .hubspot/
 hubspot.config.yml
+
+packages/database/src/generated/

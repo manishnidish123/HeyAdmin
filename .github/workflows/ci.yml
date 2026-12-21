@@ -7,6 +7,20 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: heyagent
+          POSTGRES_PASSWORD: heyagent
+          POSTGRES_DB: heyagent
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U heyagent" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      # Owner role (migrations, test seeding) and the restricted role the app uses.
+      DATABASE_URL: postgresql://heyagent:heyagent@localhost:5432/heyagent
+      APP_DATABASE_URL: postgresql://heyagent_app:heyagent_app@localhost:5432/heyagent
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4 # reads the pnpm version from package.json "packageManager"
@@ -18,4 +32,4 @@ jobs:
       - run: pnpm lint
       - run: pnpm format:check
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test # unit + integration (integration recreates a heyagent_test database)

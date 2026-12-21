@@ -6,8 +6,14 @@ const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(3003),
   PUBLIC_API_URL: z.url(),
   WEB_URL: z.url().default('http://localhost:5173'),
-  DATABASE_URL: z.string().min(1),
+  /** Restricted role (heyagent_app). The owner URL is only used by migration tooling. */
+  APP_DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),
+  /** Number of reverse-proxy hops in front of the API (ngrok, load balancer). 0 = none. */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  SESSION_TTL_DAYS: z.coerce.number().int().positive().default(14),
+  EMAIL_PROVIDER: z.enum(['smtp', 'console']).default('smtp'),
+  EMAIL_FROM: z.string().default('Hey! Agent <no-reply@heyagent.local>'),
   SMTP_HOST: z.string().default('localhost'),
   SMTP_PORT: z.coerce.number().int().default(1025),
   HUBSPOT_CLIENT_ID: z.string().default(''),

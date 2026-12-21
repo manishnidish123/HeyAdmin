@@ -18,13 +18,20 @@
     "format:check": "prettier --check .",
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "vitest run",
-    "check": "pnpm lint && pnpm typecheck && pnpm test"
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "test:unit": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "db:setup": "pnpm --filter @hey-agent/database db:setup",
+    "db:migrate:dev": "pnpm --filter @hey-agent/database db:migrate:dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "dotenv": "^18.0.10",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
+    "pg": "^8.23.1",
     "prettier": "^3.10.2",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",

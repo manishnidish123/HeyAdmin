@@ -35,3 +35,30 @@ ngrok http 3003 --url https://<your-reserved-domain>   # public URL for HubSpot
 ## HubSpot project
 
 `hubspot/project` was generated with `hs project create` (platform version 2026.09, private distribution, OAuth). Redirect and fetch URLs point at the ngrok dev domain and must change when moving to DigitalOcean. Nothing has been uploaded to any HubSpot account yet.
+
+## Phase 2: database, auth, tenancy
+
+Setup (after `pnpm infra:up`): `pnpm db:setup` applies migrations as the owner role and sets the
+`heyagent_app` password from `APP_DATABASE_URL`. The API connects only as `heyagent_app`
+(NOSUPERUSER, NOBYPASSRLS), so Postgres RLS applies to every query.
+
+Automated checks: `pnpm test` runs unit tests and ~45 integration tests against a throwaway
+`heyagent_test` database (registration, login, lockout, reset, CSRF, cross-tenant 404s, RLS,
+pooled-connection leak, composite FKs, one-portal-one-tenant, append-only audit log).
+
+Manual test (API on port 3003, Mailpit at http://localhost:8025):
+
+```bash
+H='-H content-type:application/json -H x-heyagent-csrf:1 -H Origin:http://localhost:5173'
+curl -i -c jar $H -d '{"email":"a@example.com","password":"correct horse battery","companyName":"Acme","name":"Ann"}' localhost:3003/api/v1/auth/register
+# open Mailpit, copy the verification token, then:
+curl -i $H -d '{"token":"<token>"}' localhost:3003/api/v1/auth/verify-email
+curl -i -c jar $H -d '{"email":"a@example.com","password":"correct horse battery"}' localhost:3003/api/v1/auth/login
+curl -b jar localhost:3003/api/v1/me
+```
+
+Check the field names against `packages/shared/src/auth-schemas.ts`. A tenant ID you are not a
+member of returns 404 on `/api/v1/t/:tenantId/*`.
+
+Known deferrals: email sending is fire-and-forget; invitation lookup arrives in Phase 4;
+platform-admin RLS bypass later; auth rate limiting uses a memory store (Redis store later).

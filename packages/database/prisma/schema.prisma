@@ -1,0 +1,469 @@
+// Hey! Agent data model. See docs/DATABASE.md.
+//
+// Conventions
+// - Tenant-owned tables carry `tenantId`; row-level security (see the *_rls migration) filters on it.
+// - Required references to tenant-owned parents use composite FKs (tenantId, id) so a row can never
+//   point at another tenant's parent. Nullable references are guarded by triggers in the same migration.
+// - Partial unique indexes and RLS live in raw SQL migrations (Prisma cannot express them).
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  DELETING
+}
+
+enum UserStatus {
+  ACTIVE
+  DISABLED
+}
+
+enum MemberRole {
+  COMPANY_ADMIN
+  FIELD_AGENT
+}
+
+enum MemberStatus {
+  ACTIVE
+  DEACTIVATED
+}
+
+enum UserTokenType {
+  EMAIL_VERIFICATION
+  PASSWORD_RESET
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  PROPOSAL
+  WON
+  LOST
+}
+
+enum SyncStatus {
+  NOT_SYNCED
+  PENDING
+  SYNCED
+  FAILED
+}
+
+enum SyncJobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum InstallationStatus {
+  ACTIVE
+  DISCONNECTED
+  REVOKED
+  ERROR
+}
+
+enum OverwritePolicy {
+  NEVER
+  IF_EMPTY
+  ALWAYS
+}
+
+// ───────────────────── Platform-level tables (no RLS) ─────────────────────
+
+/// Global identity. A person can belong to several tenants.
+model User {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  email            String     @unique // always stored lowercased
+  passwordHash     String
+  name             String
+  emailVerifiedAt  DateTime?
+  isPlatformAdmin  Boolean    @default(false)
+  status           UserStatus @default(ACTIVE)
+  failedLoginCount Int        @default(0)
+  lockedUntil      DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  memberships TenantMember[]
+  sessions    Session[]
+  tokens      UserToken[]
+
+  @@map("users")
+}
+
+/// Server-side session. Only the SHA-256 hash of the cookie token is stored.
+model Session {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tokenHash      String    @unique
+  userId         String    @db.Uuid
+  activeTenantId String?   @db.Uuid
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  expiresAt      DateTime
+  revokedAt      DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Single-use tokens for email verification and password reset (hashed at rest).
+model UserToken {
+  id        String        @id @default(uuid(7)) @db.Uuid
+  userId    String        @db.Uuid
+  type      UserTokenType
+  tokenHash String        @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+  @@map("user_tokens")
+}
+
+/// OAuth `state` for flows started inside Hey! Agent. Looked up before a tenant context exists.
+model OAuthState {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  stateHash  String    @unique
+  tenantId   String    @db.Uuid
+  userId     String    @db.Uuid
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@map("oauth_states")
+}
+
+/// Marketplace-initiated install waiting to be claimed by a tenant admin (no tenant yet).
+model PendingInstallation {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  portalId        BigInt
+  hublet          String?
+  scopes          String[]
+  accessTokenEnc  Bytes
+  refreshTokenEnc Bytes
+  accessExpiresAt DateTime
+  dataKeyWrapped  Bytes
+  encKeyId        String
+  claimTokenHash  String   @unique
+  expiresAt       DateTime
+  createdAt       DateTime @default(now())
+
+  @@index([portalId])
+  @@map("pending_installations")
+}
+
+// ───────────────────────────── Tenancy ─────────────────────────────
+
+model Tenant {
+  id              String       @id @default(uuid(7)) @db.Uuid
+  name            String
+  slug            String       @unique
+  status          TenantStatus @default(ACTIVE)
+  /// Per-tenant configuration, e.g. { duplicateIdentifiers: ["email", "phone"] }.
+  settings        Json         @default("{}")
+  /// Onboarding checklist progress.
+  onboardingState Json         @default("{}")
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  members       TenantMember[]
+  invitations   Invitation[]
+  territories   Territory[]
+  leads         Lead[]
+  installations HubSpotInstallation[]
+  mappings      PropertyMapping[]
+  subscription  Subscription?
+
+  @@map("tenants")
+}
+
+/// A user's membership in a tenant. This is the "agent" entity for field agents.
+model TenantMember {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  tenantId  String       @db.Uuid
+  userId    String       @db.Uuid
+  role      MemberRole
+  status    MemberStatus @default(ACTIVE)
+  phone     String?
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  deletedAt DateTime?
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  user        User             @relation(fields: [userId], references: [id])
+  territories AgentTerritory[]
+  assigned    Lead[]           @relation("LeadAssignee")
+  created     Lead[]           @relation("LeadCreator")
+  visits      Visit[]
+
+  @@unique([tenantId, userId])
+  @@unique([tenantId, id])
+  @@index([userId])
+  @@map("tenant_members")
+}
+
+model Invitation {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  tenantId      String     @db.Uuid
+  email         String
+  role          MemberRole @default(FIELD_AGENT)
+  tokenHash     String     @unique
+  expiresAt     DateTime
+  acceptedAt    DateTime?
+  invitedByUser String     @db.Uuid
+  createdAt     DateTime   @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, email])
+  @@map("invitations")
+}
+
+// ───────────────────── Territories, leads, visits ─────────────────────
+
+model Territory {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  tenantId    String    @db.Uuid
+  name        String
+  description String?
+  centerLat   Decimal?  @db.Decimal(9, 6)
+  centerLng   Decimal?  @db.Decimal(9, 6)
+  radiusM     Int?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt   DateTime?
+
+  tenant Tenant           @relation(fields: [tenantId], references: [id])
+  agents AgentTerritory[]
+  leads  Lead[]
+
+  @@unique([tenantId, id])
+  @@map("territories")
+}
+
+model AgentTerritory {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String   @db.Uuid
+  memberId    String   @db.Uuid
+  territoryId String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  member    TenantMember @relation(fields: [tenantId, memberId], references: [tenantId, id], onDelete: Cascade)
+  territory Territory    @relation(fields: [tenantId, territoryId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, memberId, territoryId])
+  @@map("agent_territories")
+}
+
+model Lead {
+  id               String     @id @default(uuid(7)) @db.Uuid
+  tenantId         String     @db.Uuid
+  firstName        String
+  lastName         String
+  email            String?
+  emailNormalized  String?
+  phone            String?
+  phoneNormalized  String?
+  companyName      String?
+  address          String?
+  city             String?
+  state            String?
+  postalCode       String?
+  country          String?
+  territoryId      String?    @db.Uuid
+  assignedMemberId String?    @db.Uuid
+  createdById      String     @db.Uuid
+  status           LeadStatus @default(NEW)
+  source           String?
+  notes            String?
+  dedupeKey        String?
+  hubspotContactId String?
+  syncStatus       SyncStatus @default(NOT_SYNCED)
+  lastSyncedAt     DateTime?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+  deletedAt        DateTime?
+
+  tenant         Tenant        @relation(fields: [tenantId], references: [id])
+  territory      Territory?    @relation(fields: [territoryId], references: [id])
+  assignedMember TenantMember? @relation("LeadAssignee", fields: [assignedMemberId], references: [id])
+  createdBy      TenantMember  @relation("LeadCreator", fields: [tenantId, createdById], references: [tenantId, id])
+  visits         Visit[]
+  syncJobs       SyncJob[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@index([tenantId, assignedMemberId])
+  @@index([tenantId, territoryId])
+  @@index([tenantId, emailNormalized])
+  @@index([tenantId, phoneNormalized])
+  @@map("leads")
+}
+
+model Visit {
+  id             String    @id @default(uuid(7)) @db.Uuid
+  tenantId       String    @db.Uuid
+  leadId         String    @db.Uuid
+  memberId       String    @db.Uuid
+  visitedAt      DateTime
+  outcome        String?
+  notes          String?
+  nextFollowUpAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  lead   Lead         @relation(fields: [tenantId, leadId], references: [tenantId, id], onDelete: Cascade)
+  member TenantMember @relation(fields: [tenantId, memberId], references: [tenantId, id])
+
+  @@index([tenantId, leadId])
+  @@index([tenantId, nextFollowUpAt])
+  @@map("visits")
+}
+
+// ───────────────────────────── HubSpot ─────────────────────────────
+
+model HubSpotInstallation {
+  id             String             @id @default(uuid(7)) @db.Uuid
+  tenantId       String             @db.Uuid
+  portalId       BigInt
+  hublet         String?
+  status         InstallationStatus @default(ACTIVE)
+  scopes         String[]
+  connectedById  String?            @db.Uuid
+  installedAt    DateTime           @default(now())
+  disconnectedAt DateTime?
+  updatedAt      DateTime           @updatedAt
+
+  tenant     Tenant           @relation(fields: [tenantId], references: [id])
+  credential OAuthCredential?
+
+  @@unique([tenantId, id])
+  @@index([portalId])
+  @@map("hubspot_installations")
+}
+
+/// Encrypted tokens, kept apart from business records. Never serialized to API responses.
+model OAuthCredential {
+  id                 String   @id @default(uuid(7)) @db.Uuid
+  tenantId           String   @db.Uuid
+  installationId     String   @unique @db.Uuid
+  accessTokenEnc     Bytes
+  refreshTokenEnc    Bytes
+  accessExpiresAt    DateTime
+  dataKeyWrapped     Bytes
+  encKeyId           String
+  refreshLockVersion Int      @default(0)
+  updatedAt          DateTime @updatedAt
+
+  installation HubSpotInstallation @relation(fields: [tenantId, installationId], references: [tenantId, id], onDelete: Cascade)
+
+  @@unique([tenantId, installationId])
+  @@map("oauth_credentials")
+}
+
+model PropertyMapping {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  tenantId        String          @db.Uuid
+  localField      String
+  hubspotProperty String
+  overwritePolicy OverwritePolicy @default(IF_EMPTY)
+  enabled         Boolean         @default(true)
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, localField])
+  @@map("property_mappings")
+}
+
+model SyncJob {
+  id             String        @id @default(uuid(7)) @db.Uuid
+  tenantId       String        @db.Uuid
+  leadId         String        @db.Uuid
+  idempotencyKey String
+  status         SyncJobStatus @default(QUEUED)
+  attempts       Int           @default(0)
+  nextAttemptAt  DateTime?
+  bullmqJobId    String?
+  lastErrorCode  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  lead Lead      @relation(fields: [tenantId, leadId], references: [tenantId, id], onDelete: Cascade)
+  logs SyncLog[]
+
+  @@unique([tenantId, idempotencyKey])
+  @@unique([tenantId, id])
+  @@index([tenantId, status])
+  @@map("sync_jobs")
+}
+
+/// Append-only record of each sync attempt. Errors are stored redacted.
+model SyncLog {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  tenantId      String   @db.Uuid
+  syncJobId     String   @db.Uuid
+  httpStatus    Int?
+  correlationId String?
+  error         String?
+  durationMs    Int?
+  createdAt     DateTime @default(now())
+
+  syncJob SyncJob @relation(fields: [tenantId, syncJobId], references: [tenantId, id], onDelete: Cascade)
+
+  @@index([tenantId, syncJobId])
+  @@map("sync_logs")
+}
+
+// ───────────────────────────── Audit & billing ─────────────────────────────
+
+/// Append-only. `tenantId` is null for events with no tenant (e.g. failed logins).
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  tenantId    String?  @db.Uuid
+  actorUserId String?  @db.Uuid
+  action      String
+  entity      String?
+  entityId    String?
+  ip          String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId])
+  @@map("audit_logs")
+}
+
+/// Future milestone: billing plan and seat limits.
+model Subscription {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  tenantId  String   @unique @db.Uuid
+  plan      String   @default("free")
+  status    String   @default("active")
+  seatLimit Int?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("subscriptions")
+}

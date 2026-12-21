@@ -1,16 +1,57 @@
-import express from 'express';
+import cookieParser from 'cookie-parser';
+import express, { Router } from 'express';
 import helmet from 'helmet';
+import type { AppDeps } from './deps';
+import { errorHandler } from './errors';
+import { csrfGuard } from './middleware/csrf';
+import { sessionMiddleware } from './middleware/session';
+import { tenantAccess } from './middleware/tenant';
+import { authRoutes } from './modules/auth/auth.routes';
+import { meRoutes } from './modules/me/me.routes';
+import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 
 /** Builds the Express app. Kept separate from server.ts so tests can mount it without a port. */
-export function createApp() {
+export function createApp(deps: AppDeps) {
+  const { db, env, logger } = deps;
   const app = express();
   app.disable('x-powered-by');
+  // Only trust X-Forwarded-For when we really sit behind that many proxies (ngrok, load balancer).
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
-  // Liveness: process is up. Readiness (DB/Redis checks) is added in Phase 2.
+  // Liveness: process is up. Readiness: the database answers.
   app.get('/healthz', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  app.get('/readyz', async (_req, res) => {
+    try {
+      await db.$queryRaw`SELECT 1`;
+      res.json({ status: 'ready' });
+    } catch (err) {
+      logger.error({ err }, 'readiness check failed');
+      res.status(503).json({ status: 'unavailable' });
+    }
+  });
 
+  // Cookie-authenticated API. Signed server-to-server routes (HubSpot webhooks and
+  // extension calls, Phase 7+) are mounted separately, outside the CSRF guard.
+  const api = Router();
+  api.use(csrfGuard([new URL(env.WEB_URL).origin, new URL(env.PUBLIC_API_URL).origin]));
+  api.use(sessionMiddleware(deps));
+  api.use('/auth', authRoutes(deps));
+  api.use('/me', meRoutes(deps));
+
+  const tenantRouter = Router({ mergeParams: true });
+  tenantRouter.use(tenantAccess(deps));
+  tenantRouter.use('/onboarding', onboardingRoutes(deps));
+  api.use('/t/:tenantId', tenantRouter);
+
+  app.use('/api/v1', api);
+  app.use((_req, res) => {
+    res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Not found' } });
+  });
+  app.use(errorHandler(logger));
   return app;
 }

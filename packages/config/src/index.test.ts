@@ -3,7 +3,7 @@ import { parseEnv } from './index';
 
 const base = {
   PUBLIC_API_URL: 'https://example.ngrok-free.dev',
-  DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
+  APP_DATABASE_URL: 'postgresql://u:p@localhost:5432/db',
   REDIS_URL: 'redis://localhost:6379',
 };
 
