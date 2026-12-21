@@ -1,21 +1,16 @@
 import { CalendarClock, CheckCircle2, Circle, Link2, Map, UserSearch, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { OnboardingStep } from '@hey-agent/shared';
+import { Link } from 'react-router';
+import { LEAD_STATUSES } from '@hey-agent/shared';
+import { STATUS_LABEL } from '../lib/lead-ui';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useDashboard, useOnboarding, type DashboardData, type Membership } from '../lib/queries';
 
-const STATUS_LABEL: Record<string, string> = {
-  NEW: 'New',
-  CONTACTED: 'Contacted',
-  QUALIFIED: 'Qualified',
-  PROPOSAL: 'Proposal',
-  WON: 'Won',
-  LOST: 'Lost',
-};
-const STATUS_ORDER = Object.keys(STATUS_LABEL);
+const STATUS_ORDER = LEAD_STATUSES as readonly string[];
 
 const STEP_LABEL: Record<OnboardingStep, string> = {
   company_profile: 'Complete your company profile',
@@ -184,7 +179,7 @@ export function DashboardPage({ membership }: { membership: Membership }) {
                       key={s}
                       className="grid grid-cols-[6rem_1fr_2rem] items-center gap-3 text-sm"
                     >
-                      <span>{STATUS_LABEL[s]}</span>
+                      <span>{STATUS_LABEL[s as keyof typeof STATUS_LABEL]}</span>
                       <span aria-hidden className="h-2 rounded-full bg-muted">
                         <span
                           className="block h-2 rounded-full bg-primary"
@@ -263,11 +258,15 @@ export function DashboardPage({ membership }: { membership: Membership }) {
                   {data.recentLeads.map((l) => (
                     <tr key={l.id} className="border-t border-border">
                       <th scope="row" className="py-2 pr-4 font-medium">
-                        {l.name}
+                        <Link className="text-primary underline" to={`/app/leads/${l.id}`}>
+                          {l.name}
+                        </Link>
                       </th>
                       <td className="py-2 pr-4">{l.companyName ?? '—'}</td>
                       <td className="py-2 pr-4">
-                        <Badge tone="info">{STATUS_LABEL[l.status] ?? l.status}</Badge>
+                        <Badge tone="info">
+                          {STATUS_LABEL[l.status as keyof typeof STATUS_LABEL] ?? l.status}
+                        </Badge>
                       </td>
                       <td className="py-2">{new Date(l.createdAt).toLocaleDateString()}</td>
                     </tr>

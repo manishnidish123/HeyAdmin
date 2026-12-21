@@ -1,5 +1,6 @@
 import { withTenant, type Database } from '@hey-agent/database';
 import type { MemberRole } from '@hey-agent/shared';
+import { pendingFollowUps } from '../leads/visits.service';
 
 export interface DashboardData {
   scope: 'company' | 'self';
@@ -62,7 +63,9 @@ export async function getDashboard(
           },
         }),
         tx.visit.count({ where: { ...visitScope, visitedAt: { gte: startOfWeek(now) } } }),
-        tx.visit.count({ where: { ...visitScope, nextFollowUpAt: { lte: now } } }),
+        pendingFollowUps(tx, ctx, !isAdmin).then(
+          (rows) => rows.filter((r) => r.nextFollowUpAt.getTime() <= now.getTime()).length,
+        ),
         tx.hubSpotInstallation.findFirst({
           where: { tenantId, status: 'ACTIVE' },
           select: { portalId: true },

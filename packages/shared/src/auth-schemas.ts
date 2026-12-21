@@ -62,7 +62,7 @@ export const updateMemberSchema = z
       .string()
       .trim()
       .max(30)
-      .regex(/^[+\d][\d\s().-]*$/, 'Enter a valid phone number')
+      .regex(/^[+(\d][\d\s().-]*$/, 'Enter a valid phone number')
       .nullable(),
     role: z.enum(MEMBER_ROLES),
   })

@@ -13,6 +13,8 @@ export const ACTIONS = [
   'territories:write',
   'leads:read',
   'leads:write',
+  'leads:assign',
+  'leads:delete',
   'visits:write',
   'hubspot:manage',
   'reports:read',

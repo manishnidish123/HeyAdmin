@@ -22,6 +22,19 @@ const TerritoriesPage = lazy(() =>
 const TerritoryDetailPage = lazy(() =>
   import('./pages/TerritoryDetail').then((m) => ({ default: m.TerritoryDetailPage })),
 );
+const LeadsPage = lazy(() => import('./pages/Leads').then((m) => ({ default: m.LeadsPage })));
+const LeadNewPage = lazy(() =>
+  import('./pages/LeadEditor').then((m) => ({ default: m.LeadNewPage })),
+);
+const LeadEditPage = lazy(() =>
+  import('./pages/LeadEditor').then((m) => ({ default: m.LeadEditPage })),
+);
+const LeadDetailPage = lazy(() =>
+  import('./pages/LeadDetail').then((m) => ({ default: m.LeadDetailPage })),
+);
+const FollowUpsPage = lazy(() =>
+  import('./pages/FollowUps').then((m) => ({ default: m.FollowUpsPage })),
+);
 const DashboardPage = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
@@ -114,6 +127,11 @@ export function App() {
       <Route path="/app" element={<ProtectedApp />}>
         <Route index element={<DashboardRoute />} />
         <Route path="agents" element={<AgentsRoute />} />
+        <Route path="leads" element={<MembershipRoute page={LeadsPage} />} />
+        <Route path="leads/new" element={<MembershipRoute page={LeadNewPage} />} />
+        <Route path="leads/:id" element={<MembershipRoute page={LeadDetailPage} />} />
+        <Route path="leads/:id/edit" element={<MembershipRoute page={LeadEditPage} />} />
+        <Route path="follow-ups" element={<MembershipRoute page={FollowUpsPage} />} />
         <Route path="territories" element={<MembershipRoute page={TerritoriesPage} />} />
         <Route path="territories/:id" element={<MembershipRoute page={TerritoryDetailPage} />} />
       </Route>

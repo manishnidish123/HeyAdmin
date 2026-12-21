@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Building2,
+  CalendarClock,
   ChevronDown,
   LayoutDashboard,
   LogOut,
@@ -38,7 +39,8 @@ interface NavItem {
 /** Items without `to` belong to later phases and render as disabled "Soon" entries. */
 const NAV: NavItem[] = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard },
-  { label: 'Leads', icon: UserSearch },
+  { label: 'Leads', to: '/app/leads', icon: UserSearch },
+  { label: 'Follow-ups', to: '/app/follow-ups', icon: CalendarClock },
   { label: 'Territories', to: '/app/territories', icon: Map },
   { label: 'Agents', to: '/app/agents', icon: Users, adminOnly: true },
 ];

@@ -125,3 +125,24 @@ Manual test (as admin unless stated):
 Tests: `apps/api/src/test/territories.int.test.ts` (19: validation, unique names, visibility,
 agent assignment rules, cross-company isolation, delete guard, audit) and
 `apps/web/src/pages/territories.test.tsx` (8).
+
+## Phase 6: leads, visits, follow-ups
+
+Manual test:
+
+1. As admin, open **Leads** > **New lead**. Submit empty (inline errors), then create "Lee Lead" with
+   email `lee@example.com`, phone `(555) 010 0100`, a territory and an assignee.
+2. Create another lead with the same email in capitals, or the same phone written `555-010-0100`:
+   a red warning lists the match. **Create it anyway** saves it.
+3. On a lead: change **Status**, **Assigned to**, **Edit** details, and **Log visit** (pick an outcome
+   and a follow-up date; a past date is refused). The visit shows under Visits.
+4. **Follow-ups** lists the lead, soonest first, with Overdue/Upcoming. Logging a newer visit
+   without a follow-up removes it from the list. The dashboard "Follow-ups due" matches.
+5. Use the Leads page search (name, company, email, phone digits), status/territory/agent filters
+   and paging.
+6. Sign in as the field agent: they see only leads assigned to them, can create leads (auto-assigned
+   to them, territories limited to theirs) and log visits, but have no Assign or Delete. Creating a
+   lead that duplicates a colleague's shows a masked warning ("Sam S.").
+7. Delete a lead as admin: it disappears from lists, the dashboard and duplicate checks.
+
+Tests: `apps/api/src/test/leads.int.test.ts` (34) and `apps/web/src/pages/leads.test.tsx` (11).

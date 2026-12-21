@@ -109,3 +109,28 @@ Under `/t/:tid/territories`. Reads need `territories:read`, writes `territories:
 Validation: name 2-80 chars, unique per company case-insensitively among non-deleted territories;
 latitude -90..90, longitude -180..180, radius 1..1,000,000 m. Assignment is managed from the
 territory side only (the earlier draft's `/agents/:id/territories/:territoryId` was dropped as redundant).
+
+### Leads, visits and follow-ups (Phase 6)
+
+Under `/t/:tid`. Admins see every active lead; **field agents only leads assigned to them** (anything else is 404).
+
+| Method | Path                | Notes                                                                                                                           |
+| ------ | ------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/leads`            | `?q&status&territoryId&agentId&page&pageSize(<=100)&sort=newest\|oldest\|name`. `agentId` is ignored for agents                 |
+| POST   | `/leads`            | Duplicate check; 409 `DUPLICATE_LEAD` with `details.candidates[]` unless `?force=true`. Agents' leads are auto-assigned to them |
+| GET    | `/leads/:id`        | 404 if not accessible                                                                                                           |
+| PATCH  | `/leads/:id`        | Partial. Email/phone changes re-run the duplicate check (`?force=true` to override). Agents cannot set `assignedMemberId` (403) |
+| POST   | `/leads/:id/assign` | Admin. `{ memberId: uuid \| null }`; member must be ACTIVE in the company                                                       |
+| DELETE | `/leads/:id`        | Admin. Soft delete                                                                                                              |
+| GET    | `/leads/:id/visits` | Newest first                                                                                                                    |
+| POST   | `/leads/:id/visits` | `{ visitedAt?, outcome?, notes?, nextFollowUpAt? }`. Not in the future (5 min skew); follow-up must be after the visit          |
+| PATCH  | `/visits/:id`       | Admin: any visit. Agent: own visits on leads still assigned to them                                                             |
+| GET    | `/follow-ups`       | `?mine=true` limits an admin to their own leads. Sorted soonest first, `overdue` flag                                           |
+
+Rules:
+
+- **Normalisation:** email lowercased; phone reduced to digits (7-15). Duplicates match on either, among non-deleted leads of the same company.
+- **Duplicate privacy:** a field agent warned about a colleague's lead gets a masked candidate (`id: null`, name as "Sam S.", no contact details, no assignee).
+- **Territory:** agents may only use territories they are assigned to; admins any active territory. Deleted or foreign territories are 400 `INVALID_TERRITORY`.
+- **Follow-up definition:** a follow-up is pending while it is on the lead's _latest_ visit; a newer visit supersedes it. The dashboard's "Follow-ups due" uses the same rule.
+- Not implemented from the original draft: `/leads/:id/activity` and `/leads/:id/notes` (notes live on the lead and on visits).

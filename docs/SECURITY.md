@@ -67,3 +67,18 @@ Managed Postgres PITR, daily snapshots, quarterly restore drill; RPO ≤ 5 min, 
 - Deleting is refused while active leads reference the territory (no orphaned references).
 - Audit events: `territory.created|updated|deleted|agent_assigned|agent_unassigned` (repeat
   assignments are not re-audited).
+
+## Leads and visits (Phase 6)
+
+- All access is inside `withTenant` (RLS) with explicit `tenantId` filters. Field-agent narrowing
+  (`assignedMemberId = me`) is applied in one function (`leadScope`) reused by leads, visits and
+  follow-ups, so no endpoint can forget it. Inaccessible leads and visits are 404, not 403.
+- Cross-company references are rejected: territory and assignee are looked up inside the tenant
+  (400), backed by the database same-tenant trigger and composite foreign keys.
+- Duplicate warnings reveal as little as possible to agents (see API.md). Admins see full details.
+- Search is parameterised by Prisma (`contains`, case-insensitive); tests cover wildcard and SQL-looking input.
+- Reassigning, assigning and deleting leads are admin-only (`leads:assign`, `leads:delete`).
+- Visits record the acting member server-side; clients cannot set the author. Future-dated visits
+  are rejected.
+- Audit events: `lead.created` (with `forcedDuplicate`), `lead.updated`, `lead.assigned`,
+  `lead.deleted`, `visit.created`, `visit.updated`.

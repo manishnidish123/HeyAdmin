@@ -10,6 +10,7 @@ import { authRoutes } from './modules/auth/auth.routes';
 import { meRoutes } from './modules/me/me.routes';
 import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
 import { agentsRoutes } from './modules/agents/agents.routes';
+import { followUpsRoutes, leadsRoutes, visitsRoutes } from './modules/leads/leads.routes';
 import { territoriesRoutes } from './modules/territories/territories.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
 
@@ -52,6 +53,9 @@ export function createApp(deps: AppDeps) {
   tenantRouter.use('/dashboard', dashboardRoutes(deps));
   tenantRouter.use('/agents', agentsRoutes(deps));
   tenantRouter.use('/territories', territoriesRoutes(deps));
+  tenantRouter.use('/leads', leadsRoutes(deps));
+  tenantRouter.use('/visits', visitsRoutes(deps));
+  tenantRouter.use('/follow-ups', followUpsRoutes(deps));
   api.use('/t/:tenantId', tenantRouter);
 
   app.use('/api/v1', api);

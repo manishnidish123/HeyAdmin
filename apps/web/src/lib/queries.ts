@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { MemberRole, OnboardingStep } from '@hey-agent/shared';
+import type { LeadStatus, MemberRole, OnboardingStep } from '@hey-agent/shared';
 import { api, ApiError } from './api';
 
 export interface Membership {
@@ -126,4 +126,102 @@ export const useTerritory = (tenantId: string, id: string) =>
     queryKey: ['territory', tenantId, id],
     queryFn: () => api.get<TerritoryDetail>(`/t/${tenantId}/territories/${id}`),
     retry: false,
+  });
+
+export interface Lead {
+  id: string;
+  firstName: string;
+  lastName: string;
+  name: string;
+  email: string | null;
+  phone: string | null;
+  companyName: string | null;
+  address: string | null;
+  city: string | null;
+  state: string | null;
+  postalCode: string | null;
+  country: string | null;
+  status: LeadStatus;
+  source: string | null;
+  notes: string | null;
+  syncStatus: string;
+  territory: { id: string; name: string } | null;
+  assignedTo: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface LeadList {
+  items: Lead[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+export interface Visit {
+  id: string;
+  leadId: string;
+  visitedAt: string;
+  outcome: string | null;
+  notes: string | null;
+  nextFollowUpAt: string | null;
+  by: { id: string; name: string };
+}
+export interface FollowUp {
+  visitId: string;
+  leadId: string;
+  leadName: string;
+  companyName: string | null;
+  assignedTo: string | null;
+  lastOutcome: string | null;
+  dueAt: string;
+  overdue: boolean;
+}
+export interface DuplicateCandidate {
+  id: string | null;
+  name: string;
+  companyName: string | null;
+  status: string;
+  email: string | null;
+  phone: string | null;
+  assignedTo: string | null;
+  matchedOn: ('email' | 'phone')[];
+  ownedByYou: boolean;
+}
+export interface LeadFilters {
+  q?: string;
+  status?: string;
+  territoryId?: string;
+  agentId?: string;
+  page?: number;
+}
+
+export const useLeads = (tenantId: string, filters: LeadFilters) =>
+  useQuery({
+    queryKey: ['leads', tenantId, filters],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      for (const [k, v] of Object.entries(filters))
+        if (v && !(k === 'page' && v === 1)) params.set(k, String(v));
+      const qs = params.toString();
+      return api.get<LeadList>(`/t/${tenantId}/leads${qs ? `?${qs}` : ''}`);
+    },
+    placeholderData: (prev) => prev,
+  });
+
+export const useLead = (tenantId: string, id: string) =>
+  useQuery({
+    queryKey: ['lead', tenantId, id],
+    queryFn: () => api.get<Lead>(`/t/${tenantId}/leads/${id}`),
+    retry: false,
+  });
+
+export const useVisits = (tenantId: string, leadId: string) =>
+  useQuery({
+    queryKey: ['visits', tenantId, leadId],
+    queryFn: () => api.get<{ visits: Visit[] }>(`/t/${tenantId}/leads/${leadId}/visits`),
+  });
+
+export const useFollowUps = (tenantId: string) =>
+  useQuery({
+    queryKey: ['follow-ups', tenantId],
+    queryFn: () => api.get<{ followUps: FollowUp[] }>(`/t/${tenantId}/follow-ups`),
   });
