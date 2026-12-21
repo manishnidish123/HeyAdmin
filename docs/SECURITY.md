@@ -38,3 +38,20 @@ Data minimization (no unnecessary personal fields). Per-tenant deletion: disconn
 ## 8. Backup & recovery
 
 Managed Postgres PITR, daily snapshots, quarterly restore drill; RPO ≤ 5 min, RTO ≤ 4 h targets (aspirational until tested).
+
+## Invitations (Phase 4)
+
+- Tokens are 256-bit random values; only `sha256(token)` is stored. Single use (claimed with an
+  atomic conditional update, so two simultaneous accepts cannot both win). 7-day expiry.
+- The invitee has no tenant context, so the lookup uses RLS policies `invitation_by_token` and
+  `tenant_by_invitation_token`: exactly one invitation (and its tenant's name/status) is readable
+  when `app.invitation_token_hash` is set for the transaction. No SECURITY DEFINER function, so it
+  does not depend on which role owns the tables. Writes still happen inside `withTenant`.
+- Unknown, used, expired and revoked tokens produce the identical 400 response.
+- An invitation is bound to one email. A signed-in user with another address cannot claim it.
+  Existing accounts cannot be taken over through the public accept route (409): they must sign in.
+- Accepting by token proves control of the invited mailbox, so the new account is marked verified.
+- Safeguards: cannot deactivate yourself or the last active admin; cannot change your own role;
+  deactivation blocks access at once (every tenant request re-checks membership status).
+- Audit events: `invitation.created|revoked|accepted`, `member.updated|activated|deactivated`.
+- Login `?next=` accepts only same-site relative paths (open-redirect guard).

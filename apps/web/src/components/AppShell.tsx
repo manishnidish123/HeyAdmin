@@ -40,7 +40,7 @@ const NAV: NavItem[] = [
   { label: 'Dashboard', to: '/app', icon: LayoutDashboard },
   { label: 'Leads', icon: UserSearch },
   { label: 'Territories', icon: Map },
-  { label: 'Agents', icon: Users, adminOnly: true },
+  { label: 'Agents', to: '/app/agents', icon: Users, adminOnly: true },
 ];
 
 function NavList({ role, onNavigate }: { role: Membership['role']; onNavigate?: () => void }) {

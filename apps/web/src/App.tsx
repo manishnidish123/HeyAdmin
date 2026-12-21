@@ -4,6 +4,7 @@ import { AuthLayout } from './components/AuthLayout';
 import { Alert } from './components/ui/alert';
 import { Skeleton } from './components/ui/skeleton';
 import { useMe } from './lib/queries';
+import { AcceptInvitationPage } from './pages/AcceptInvitation';
 import { ForgotPasswordPage } from './pages/ForgotPassword';
 import { LandingPage } from './pages/Landing';
 import { LoginPage } from './pages/Login';
@@ -14,6 +15,7 @@ import { VerifyEmailPage } from './pages/VerifyEmail';
 
 // The signed-in app is split into its own chunk: marketing and auth pages stay small.
 const AppShell = lazy(() => import('./components/AppShell').then((m) => ({ default: m.AppShell })));
+const AgentsPage = lazy(() => import('./pages/Agents').then((m) => ({ default: m.AgentsPage })));
 const DashboardPage = lazy(() =>
   import('./pages/Dashboard').then((m) => ({ default: m.DashboardPage })),
 );
@@ -52,16 +54,32 @@ function ProtectedApp() {
   );
 }
 
-function AppRoutes() {
+function useActiveMembership() {
   const { data: me } = useMe();
-  const membership = me
+  return me
     ? (me.memberships.find((m) => m.tenant.id === me.activeTenantId) ?? me.memberships[0])
     : undefined;
+}
+
+function DashboardRoute() {
+  const membership = useActiveMembership();
   return membership ? (
     <Suspense fallback={<Skeleton aria-busy="true" className="h-8 w-64" />}>
       <DashboardPage membership={membership} />
     </Suspense>
   ) : null;
+}
+
+/** Admin-only page. The API enforces this too; redirecting is just the friendly path. */
+function AgentsRoute() {
+  const membership = useActiveMembership();
+  if (!membership) return null;
+  if (membership.role !== 'COMPANY_ADMIN') return <Navigate to="/app" replace />;
+  return (
+    <Suspense fallback={<Skeleton aria-busy="true" className="h-8 w-64" />}>
+      <AgentsPage membership={membership} />
+    </Suspense>
+  );
 }
 
 export function App() {
@@ -71,10 +89,12 @@ export function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/app" element={<ProtectedApp />}>
-        <Route index element={<AppRoutes />} />
+        <Route index element={<DashboardRoute />} />
+        <Route path="agents" element={<AgentsRoute />} />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
     </Routes>

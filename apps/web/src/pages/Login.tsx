@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { loginSchema } from '@hey-agent/shared';
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { AuthLayout } from '../components/AuthLayout';
 import { Alert } from '../components/ui/alert';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { api, ApiError } from '../lib/api';
 import { validate, type FieldErrors } from '../lib/forms';
+import { safeNext } from '../lib/safe-redirect';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -30,7 +32,7 @@ export function LoginPage() {
     try {
       await api.post('/auth/login', result.data);
       await queryClient.invalidateQueries({ queryKey: ['me'] });
-      navigate('/app');
+      navigate(safeNext(params.get('next')));
     } catch (err) {
       setFormError(
         err instanceof ApiError && err.code === 'EMAIL_NOT_VERIFIED'

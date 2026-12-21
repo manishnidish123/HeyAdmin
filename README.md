@@ -83,3 +83,25 @@ Manual test:
 
 Tests: `pnpm test` now also runs the `web` project (jsdom component tests with axe-core a11y checks).
 Design system and accessibility notes: `docs/UX-ACCESSIBILITY.md`.
+
+## Phase 4: agents and invitations
+
+Manual test (servers running as in Phase 3; Mailpit at http://localhost:8025):
+
+1. Sign in as the company admin and open **Agents** in the sidebar.
+2. **Invite agent**: enter an email (try an invalid one first), keep "Field agent", send. A green
+   confirmation appears and the address shows under **Pending invitations**.
+3. Open the email in Mailpit and click the link. For a new address you see "Join <company>": enter
+   a name and a 12+ character password. Then sign in as that person: you land on "My work" and have
+   no Agents entry in the sidebar.
+4. Back as admin: **Resend** (the old link stops working) and **Revoke** (the link shows "invalid or
+   has expired").
+5. **Deactivate** the agent (confirm dialog). In the agent's browser the next request loses access;
+   **Reactivate** restores it.
+6. Invite an email that already has an account in another company: the link asks them to sign in
+   first, then shows a "Join" button (only for the matching email).
+7. Try to deactivate yourself, or the only admin: the API refuses with a clear message.
+
+Tests: `apps/api/src/test/agents.int.test.ts` (18 tests: permissions, cross-tenant 404s,
+single-use and simultaneous accept, expiry, email binding, last-admin guard, audit) and
+`apps/web/src/pages/agents.test.tsx`.

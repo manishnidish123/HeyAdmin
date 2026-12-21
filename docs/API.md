@@ -68,3 +68,26 @@ GET `/healthz`, `/readyz`.
 ### Dashboard (Phase 3)
 
 `GET /api/v1/t/:tenantId/dashboard` (permission `dashboard:read`; both roles). Returns counts, leads by status, five recent leads and HubSpot connection state, scoped by role (field agents see only their own leads/visits; staffing figures are `null`). See `docs/UX-ACCESSIBILITY.md`.
+
+### Agents & invitations (Phase 4)
+
+All under `/t/:tid/agents`, admin only (`agents:read` / `agents:write`); field agents get 403, non-members 404.
+
+| Method | Path                                        | Notes                                                                                          |
+| ------ | ------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| GET    | `/agents`                                   | `{ members[], invitations[] }` (pending invitations include `expired`)                         |
+| POST   | `/agents/invite`                            | `{ email, role? }` -> 201. Replaces any pending invite for that email. 409 if already a member |
+| POST   | `/agents/invitations/:id/resend`            | New token and expiry, new email                                                                |
+| DELETE | `/agents/invitations/:id`                   | Revoke (204)                                                                                   |
+| PATCH  | `/agents/:memberId`                         | `{ phone?, role? }`. Cannot change own role; cannot demote the last active admin               |
+| POST   | `/agents/:memberId/deactivate` / `activate` | 204. Cannot deactivate yourself or the last active admin. Takes effect immediately             |
+
+Public / session routes for the invitee:
+
+| Method | Path                      | Notes                                                                                                                       |
+| ------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/auth/invitation?token=` | Preview `{ email, companyName, role, hasAccount }`. Same 400 for unknown, used, expired, revoked                            |
+| POST   | `/auth/accept-invitation` | `{ token, name, password }` creates a verified account and joins. 409 if the email already has an account                   |
+| POST   | `/me/accept-invitation`   | `{ token }`; signed in as the invited email only (403 `INVITATION_EMAIL_MISMATCH` otherwise); switches the active workspace |
+
+Invitation links: `${WEB_URL}/accept-invitation?token=...`, valid 7 days, single use. Max 50 pending per company.

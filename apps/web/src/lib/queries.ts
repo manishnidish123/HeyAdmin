@@ -65,3 +65,36 @@ export const useOnboarding = (tenantId: string, enabled: boolean) =>
     queryFn: () => api.get<OnboardingData>(`/t/${tenantId}/onboarding`),
     enabled,
   });
+
+export interface AgentMember {
+  id: string;
+  name: string;
+  email: string;
+  role: MemberRole;
+  status: 'ACTIVE' | 'DEACTIVATED';
+  phone: string | null;
+  joinedAt: string;
+}
+export interface PendingInvitation {
+  id: string;
+  email: string;
+  role: MemberRole;
+  expiresAt: string;
+  expired: boolean;
+}
+export interface AgentsData {
+  members: AgentMember[];
+  invitations: PendingInvitation[];
+}
+export interface InvitationPreview {
+  email: string;
+  companyName: string;
+  role: MemberRole;
+  hasAccount: boolean;
+}
+
+export const useAgents = (tenantId: string) =>
+  useQuery({
+    queryKey: ['agents', tenantId],
+    queryFn: () => api.get<AgentsData>(`/t/${tenantId}/agents`),
+  });

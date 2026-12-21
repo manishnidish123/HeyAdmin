@@ -1,11 +1,13 @@
 import { Router } from 'express';
-import { activeTenantSchema } from '@hey-agent/shared';
+import { activeTenantSchema, tokenSchema } from '@hey-agent/shared';
 import { withUser } from '@hey-agent/database';
 import type { AppDeps } from '../../deps';
 import { notFound } from '../../errors';
 import { requireAuth } from '../../middleware/session';
+import * as agents from '../agents/agents.service';
 
-export function meRoutes({ db }: AppDeps): Router {
+export function meRoutes(deps: AppDeps): Router {
+  const { db } = deps;
   const router = Router();
   router.use(requireAuth);
 
@@ -47,6 +49,19 @@ export function meRoutes({ db }: AppDeps): Router {
     );
     if (!membership) throw notFound();
     await db.session.update({ where: { id: sessionId }, data: { activeTenantId: tenantId } });
+    res.json({ activeTenantId: tenantId });
+  });
+
+  // Existing account accepts an invitation addressed to its own email.
+  router.post('/accept-invitation', async (req, res) => {
+    const { token } = tokenSchema.parse(req.body);
+    const { tenantId } = await agents.acceptAsSignedInUser(deps, req.auth!.userId, token, {
+      ip: req.ip,
+    });
+    await db.session.update({
+      where: { id: req.auth!.sessionId },
+      data: { activeTenantId: tenantId },
+    });
     res.json({ activeTenantId: tenantId });
   });
 

@@ -63,3 +63,9 @@ All tenant-owned tables: `id` (uuid v7/cuid), `tenant_id` (NOT NULL, FK → Tena
 - Unset setting ⇒ zero rows (use `current_setting('app.tenant_id', true)` + NULL-safe comparison).
 - Platform admin and migrations use separate roles; platform-admin queries are explicit and audited.
 - RLS integration tests run against real Postgres in CI.
+
+## Phase 4 additions
+
+Migration `20261222000000_invitation_token_lookup`: two SELECT policies for token-based invitation
+lookup (see SECURITY.md) and a partial unique index allowing one pending invitation per
+`(tenantId, lower(email))`.

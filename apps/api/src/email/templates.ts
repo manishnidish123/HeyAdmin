@@ -49,3 +49,13 @@ export const accountExistsMessage = (to: string, loginUrl: string) =>
     loginUrl,
     'If this was you, sign in or reset your password. If not, you can ignore this email.',
   );
+
+export const invitationMessage = (to: string, inviter: string, company: string, url: string) =>
+  build(
+    to,
+    `${inviter} invited you to ${company} on Hey! Agent`,
+    `${inviter} has invited you to join ${company} on Hey! Agent.`,
+    'Accept the invitation',
+    url,
+    'This invitation expires in 7 days. If you were not expecting it, you can ignore this email.',
+  );

@@ -9,6 +9,7 @@ import { tenantAccess } from './middleware/tenant';
 import { authRoutes } from './modules/auth/auth.routes';
 import { meRoutes } from './modules/me/me.routes';
 import { onboardingRoutes } from './modules/onboarding/onboarding.routes';
+import { agentsRoutes } from './modules/agents/agents.routes';
 import { dashboardRoutes } from './modules/dashboard/dashboard.routes';
 
 /** Builds the Express app. Kept separate from server.ts so tests can mount it without a port. */
@@ -48,6 +49,7 @@ export function createApp(deps: AppDeps) {
   tenantRouter.use(tenantAccess(deps));
   tenantRouter.use('/onboarding', onboardingRoutes(deps));
   tenantRouter.use('/dashboard', dashboardRoutes(deps));
+  tenantRouter.use('/agents', agentsRoutes(deps));
   api.use('/t/:tenantId', tenantRouter);
 
   app.use('/api/v1', api);

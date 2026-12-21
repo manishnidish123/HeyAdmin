@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import {
+  acceptInvitationSchema,
   forgotPasswordSchema,
   loginSchema,
   registerSchema,
@@ -10,6 +11,7 @@ import {
 import type { AppDeps } from '../../deps';
 import { clearSessionCookie, setSessionCookie } from '../../lib/cookies';
 import { requireAuth } from '../../middleware/session';
+import * as agents from '../agents/agents.service';
 import * as service from './auth.service';
 
 /** Neutral reply for endpoints that must not reveal whether an account exists. */
@@ -68,6 +70,17 @@ export function authRoutes(deps: AppDeps): Router {
     await service.resetPassword(deps, token, password, info(req));
     clearSessionCookie(res, deps.env);
     res.json({ message: 'Password updated' });
+  });
+
+  // Invitations: the token is the credential. Rate-limited with the rest of /auth.
+  router.get('/invitation', async (req, res) => {
+    const { token } = tokenSchema.parse({ token: req.query.token });
+    res.json(await agents.previewInvitation(deps, token));
+  });
+
+  router.post('/accept-invitation', async (req, res) => {
+    await agents.acceptAsNewUser(deps, acceptInvitationSchema.parse(req.body), info(req));
+    res.status(201).json({ message: 'Account created. You can sign in now.' });
   });
 
   return router;

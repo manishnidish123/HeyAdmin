@@ -48,3 +48,19 @@ export async function withUser<T>(
     return fn(tx);
   });
 }
+
+/**
+ * Runs `fn` so that exactly the invitation whose token hash is `tokenHash` (and its tenant's
+ * name/status) is readable. Used by the public accept-invitation flow, before the invitee has
+ * any tenant context. Writes still go through `withTenant` once the tenant is known.
+ */
+export async function withInvitationToken<T>(
+  db: Database,
+  tokenHash: string,
+  fn: (tx: Tx) => Promise<T>,
+): Promise<T> {
+  return db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT set_config('app.invitation_token_hash', ${tokenHash}, true)`;
+    return fn(tx);
+  });
+}
