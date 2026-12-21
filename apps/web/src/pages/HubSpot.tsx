@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { HubSpotMappings } from '../components/HubSpotMappings';
+import { HubSpotSync } from '../components/HubSpotSync';
 import { Alert } from '../components/ui/alert';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -184,6 +186,9 @@ export function HubSpotPage({ membership }: { membership: Membership }) {
           </CardContent>
         </Card>
       )}
+
+      {data?.connected && <HubSpotSync tenantId={tenantId} />}
+      {data?.configured && <HubSpotMappings tenantId={tenantId} />}
     </div>
   );
 }

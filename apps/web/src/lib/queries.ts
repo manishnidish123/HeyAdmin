@@ -243,3 +243,43 @@ export const useHubSpot = (tenantId: string) =>
     queryKey: ['hubspot', tenantId],
     queryFn: () => api.get<HubSpotStatus>(`/t/${tenantId}/hubspot`),
   });
+
+export interface MappingRow {
+  localField: string;
+  label: string;
+  hubspotProperty: string;
+  overwritePolicy: 'NEVER' | 'IF_EMPTY' | 'ALWAYS';
+  enabled: boolean;
+  isDefault: boolean;
+}
+export const useMappings = (tenantId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['hubspot-mappings', tenantId],
+    queryFn: () =>
+      api.get<{ leadIdProperty: string; mappings: MappingRow[] }>(
+        `/t/${tenantId}/hubspot/mappings`,
+      ),
+    enabled,
+  });
+
+export interface SyncOverview {
+  summary: { synced: number; pending: number; failed: number; notSynced: number };
+  jobs: {
+    id: string;
+    status: 'QUEUED' | 'RUNNING' | 'SUCCEEDED' | 'FAILED' | 'CANCELLED';
+    attempts: number;
+    nextAttemptAt: string | null;
+    errorCode: string | null;
+    error: string | null;
+    updatedAt: string;
+    lead: { id: string; name: string };
+  }[];
+}
+export const useSyncOverview = (tenantId: string, enabled: boolean) =>
+  useQuery({
+    queryKey: ['hubspot-sync', tenantId],
+    queryFn: () => api.get<SyncOverview>(`/t/${tenantId}/hubspot/sync`),
+    enabled,
+    // Jobs finish in the background, so keep the page fresh while it is open.
+    refetchInterval: 10_000,
+  });

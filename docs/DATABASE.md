@@ -76,3 +76,17 @@ Migration `20261223000000_hubspot_portal_lookup`: SELECT policy `installation_by
 `hubspot_installations`, allowing rows with status ACTIVE whose `portalId` equals the transaction-local
 `app.hubspot_portal_id` (set by `withPortal`). It exists so webhooks and App Home requests, which
 arrive knowing only a portal ID, can find the owning company. `oauth_credentials` has no such policy.
+
+## Phase 8 additions
+
+Migration `20261224000000_stale_sync_jobs`: function `app_list_stale_sync_jobs(older_than_seconds,
+max_rows)`, `SECURITY DEFINER` with `row_security = off`, executable by `heyagent_app`. It returns only
+`(tenant_id, job_id)` for QUEUED jobs that have waited too long, so the worker's sweep can re-enqueue
+jobs the queue lost (API saved the job, Redis was down) without any cross-tenant table access. The
+owner role that runs migrations must bypass RLS (superuser, or `BYPASSRLS`); otherwise the function
+errors instead of silently returning nothing. No new tables: Phase 2 already had `property_mappings`,
+`sync_jobs` and `sync_logs`.
+
+Behaviour of the existing tables: `property_mappings` stores only overrides (one row per field the
+company changed; the rest come from code defaults). `sync_jobs.attempts` counts failed sends
+(rate-limit waits are free); `sync_logs` gets one row per attempt with a redacted error.

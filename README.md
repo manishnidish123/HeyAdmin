@@ -157,7 +157,7 @@ Manual test of the real connect flow (your HubSpot developer test account):
 1. Put `TOKEN_ENCRYPTION_KEYS=v1:<output of: openssl rand -base64 32>` in `.env` (plus your
    `HUBSPOT_CLIENT_ID/SECRET`). The key is secret; do not commit or share it.
 2. For HubSpot's redirect to carry your session, serve the web app and API on the tunnel host: set
-   `WEB_URL` to your ngrok URL and `TRUST_PROXY=2` in `.env`, restart the API, run `pnpm dev`, and start
+   `WEB_URL` to your ngrok URL and `TRUST_PROXY=2` in `.env`, restart the API, run `pnpm dev:api` and `pnpm dev:web`, and start
    `ngrok http 5173 --url https://vilma-superfervent-jerri.ngrok-free.dev` (note: port 5173).
 3. Check that the app's redirect URL in HubSpot is `<ngrok URL>/api/v1/hubspot/oauth/callback`.
 4. Open the app **via the ngrok URL**, sign in as an admin, and go to **HubSpot** > **Connect HubSpot**.
@@ -172,3 +172,31 @@ Marketplace-initiated installs (pending claim) are exercised by the automated te
 
 Tests: `apps/api/src/test/hubspot.int.test.ts` (38), `packages/auth` token-crypto unit tests (5) and
 `apps/web/src/pages/hubspot.test.tsx` (6).
+
+## Phase 8: syncing leads to HubSpot
+
+Automated: `pnpm test` covers the processor, retries, rate limits, mappings, the two-portal isolation
+requirement and a real BullMQ + Redis run (`apps/api/src/test/sync*.int.test.ts`, `packages/sync`).
+
+Manual test with your HubSpot developer test account (this also checks the HubSpot API calls that the
+automated tests can only simulate):
+
+1. Add the new scopes to the HubSpot app: from `hubspot/project`, run `hs project upload` **to account
+   47342453 only** (`app-hsmeta.json` now requires `crm.schemas.contacts.read/write`). Then reconnect:
+   HubSpot page > Disconnect > Connect HubSpot, and approve the new permissions.
+2. Start everything in three terminals: `pnpm dev:api`, `pnpm dev:worker` and `pnpm dev:web` (with
+   `docker compose up -d`, `pnpm db:setup` and the ngrok setup from Phase 7).
+3. Create a lead (name, email, phone, company, city). Within a few seconds the HubSpot page shows it as
+   **Sent**; in HubSpot, **Contacts** has the new contact, with a **Hey! Agent** property group (lead ID,
+   status, source, assigned agent, territory).
+4. Edit the lead's status: the contact's _Hey! Agent lead status_ updates. Edit the first name in HubSpot,
+   then in Hey! Agent: HubSpot's name is kept ("only if empty" rule).
+5. HubSpot page > Field mapping: change a rule to _Always overwrite_, save, edit the lead, and see it apply.
+6. Delete the contact in HubSpot, edit the lead: a new contact appears.
+7. Stop the worker (Ctrl+C) and create two leads: they stay **Waiting**. Restart the worker and they send.
+   **Sync all leads** re-sends everything.
+8. To see a failure: map a field to a property that does not exist (for example `nope_x`), save, edit a
+   lead: the job shows **Failed** with HubSpot's message and a **Retry** button. Fix the mapping and retry.
+
+Tests added: `sync.int.test.ts` (30), `sync-queue.int.test.ts` (3), `packages/sync` unit (11),
+`hubspot.test.tsx` web (+2).

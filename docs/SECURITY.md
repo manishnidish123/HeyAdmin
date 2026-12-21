@@ -49,6 +49,21 @@ OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to us
 - **Refresh:** row-locked (`FOR UPDATE`), so concurrent workers refresh once. `invalid_grant` marks the
   installation REVOKED and deletes the credentials.
 
+### HubSpot sync (Phase 8, implemented)
+
+- **The portal never comes from a job.** A queue message carries only `{tenantId, jobId}`. The worker
+  loads the job under that company's RLS (a mismatched pair finds nothing), then takes the HubSpot
+  account and tokens from that company's own installation. Tested with two companies, identical lead
+  emails, shuffled concurrent processing, and a deliberately mismatched payload.
+- **Minimal payload:** no lead data or tokens in Redis; the lead is read from Postgres when the job runs.
+- **Nothing destructive:** blank fields are never sent; Hey! Agent never deletes or merges HubSpot
+  contacts; `notes` are not syncable. Overwrite-policy defaults protect data typed in HubSpot.
+- **Rate limit:** 100 requests / 10 s per portal across all workers (Redis), under HubSpot's 110.
+  Waiting does not consume retry attempts.
+- **Stored errors** are truncated to 300 characters and scrubbed of bearer/token patterns; the HTTP
+  status and HubSpot's correlation ID are kept for support.
+- **Recovery sweep** uses one `SECURITY DEFINER` function that returns IDs only (see DATABASE.md).
+
 ## 6. Logging & audit
 
 pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.

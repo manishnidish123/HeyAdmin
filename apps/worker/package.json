@@ -9,6 +9,9 @@
   },
   "dependencies": {
     "@hey-agent/config": "workspace:*",
+    "@hey-agent/database": "workspace:*",
+    "@hey-agent/hubspot-client": "workspace:*",
+    "@hey-agent/sync": "workspace:*",
     "bullmq": "6.7.10",
     "ioredis": "^6.1.1",
     "pino": "^10.4.0"

@@ -12,9 +12,17 @@ export const HUBSPOT_SCOPES = [
   'oauth',
   'crm.objects.contacts.read',
   'crm.objects.contacts.write',
+  // Needed to create the `hey_agent_*` contact properties (the unique lead ID used for idempotent upserts).
+  'crm.schemas.contacts.read',
+  'crm.schemas.contacts.write',
 ] as const;
 /** `oauth` is implied by any OAuth grant; the CRM scopes are what the app actually needs. */
-export const REQUIRED_CRM_SCOPES = ['crm.objects.contacts.read', 'crm.objects.contacts.write'];
+export const REQUIRED_CRM_SCOPES = [
+  'crm.objects.contacts.read',
+  'crm.objects.contacts.write',
+  'crm.schemas.contacts.read',
+  'crm.schemas.contacts.write',
+];
 
 export interface TokenSet {
   accessToken: string;

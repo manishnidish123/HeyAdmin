@@ -1,8 +1,10 @@
+import { scheduleLeadSync } from '@hey-agent/sync';
 import { withTenant, type Prisma, type Tx } from '@hey-agent/database';
 import type { CreateLeadInput, ListLeadsQuery, MemberRole } from '@hey-agent/shared';
 import type { AppDeps } from '../../deps';
 import { AppError, notFound } from '../../errors';
 import { audit } from '../../lib/audit';
+import { enqueueSync } from '../../lib/sync-enqueue';
 
 export interface Ctx {
   tenantId: string;
@@ -249,7 +251,7 @@ export async function createLead(
   opts: { force: boolean },
   info: Info,
 ) {
-  return withTenant(deps.db, ctx, async (tx) => {
+  const { dto, syncJobId } = await withTenant(deps.db, ctx, async (tx) => {
     if (input.territoryId) await checkTerritory(tx, ctx, input.territoryId);
 
     // Field agents always own what they create; only admins choose another assignee.
@@ -299,8 +301,11 @@ export async function createLead(
       ip: info.ip,
       metadata: { forcedDuplicate: opts.force },
     });
-    return toLeadDto(created);
+    const syncJobId = await scheduleLeadSync(tx, ctx.tenantId, created.id);
+    return { dto: toLeadDto(created), syncJobId };
   });
+  await enqueueSync(deps, ctx.tenantId, syncJobId);
+  return dto;
 }
 
 type LeadPatch = Partial<Omit<CreateLeadInput, 'status'>> & { status?: CreateLeadInput['status'] };
@@ -313,7 +318,7 @@ export async function updateLead(
   opts: { force: boolean },
   info: Info,
 ) {
-  return withTenant(deps.db, ctx, async (tx) => {
+  const { dto, syncJobId } = await withTenant(deps.db, ctx, async (tx) => {
     const current = await tx.lead.findFirst({
       where: { ...leadScope(ctx), id },
       select: { id: true, email: true, phone: true },
@@ -379,9 +384,12 @@ export async function updateLead(
       ip: info.ip,
       metadata: { fields: Object.keys(patch).join(',') },
     });
+    const syncJobId = await scheduleLeadSync(tx, ctx.tenantId, id);
     const row = await tx.lead.findUniqueOrThrow({ where: { id }, select: leadSelect });
-    return toLeadDto(row);
+    return { dto: toLeadDto(row), syncJobId };
   });
+  await enqueueSync(deps, ctx.tenantId, syncJobId);
+  return dto;
 }
 
 export async function assignLead(
@@ -391,7 +399,7 @@ export async function assignLead(
   memberId: string | null,
   info: Info,
 ) {
-  return withTenant(deps.db, ctx, async (tx) => {
+  const { dto, syncJobId } = await withTenant(deps.db, ctx, async (tx) => {
     await requireLeadAccess(tx, ctx, id);
     if (memberId) await checkAssignee(tx, ctx, memberId);
     await tx.lead.update({ where: { id }, data: { assignedMemberId: memberId } });
@@ -404,9 +412,12 @@ export async function assignLead(
       ip: info.ip,
       metadata: { memberId },
     });
+    const syncJobId = await scheduleLeadSync(tx, ctx.tenantId, id);
     const row = await tx.lead.findUniqueOrThrow({ where: { id }, select: leadSelect });
-    return toLeadDto(row);
+    return { dto: toLeadDto(row), syncJobId };
   });
+  await enqueueSync(deps, ctx.tenantId, syncJobId);
+  return dto;
 }
 
 export async function deleteLead(deps: AppDeps, ctx: Ctx, id: string, info: Info) {

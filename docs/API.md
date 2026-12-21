@@ -41,17 +41,25 @@ GET `/t/:tid/dashboard` · GET `/t/:tid/reports/{agent-leads|territory-leads|lea
 
 ## HubSpot (CA)
 
-| Method  | Path                                          | Notes                                                      |
-| ------- | --------------------------------------------- | ---------------------------------------------------------- |
-| POST    | /t/:tid/hubspot/connect                       | returns authorize URL (state issued)                       |
-| GET     | /hubspot/oauth/callback                       | public; handles state flow and marketplace "finalize" flow |
-| GET     | /t/:tid/hubspot                               | configured/connected, portal, scopes — never tokens        |
-| POST    | /t/:tid/hubspot/claim                         | body `{token}`; claim pending marketplace install          |
-| POST    | /t/:tid/hubspot/disconnect                    | calls HubSpot uninstall endpoint, wipes credentials        |
-| GET/PUT | /t/:tid/hubspot/mappings                      | property mapping                                           |
-| POST    | /t/:tid/hubspot/properties/discover           | check/create custom properties                             |
-| GET     | /t/:tid/sync/jobs · /sync/jobs/:id/logs       | history                                                    |
-| POST    | /t/:tid/sync/jobs/:id/retry · /leads/:id/sync | manual retry                                               |
+| Method  | Path                                | Notes                                                      |
+| ------- | ----------------------------------- | ---------------------------------------------------------- |
+| POST    | /t/:tid/hubspot/connect             | returns authorize URL (state issued)                       |
+| GET     | /hubspot/oauth/callback             | public; handles state flow and marketplace "finalize" flow |
+| GET     | /t/:tid/hubspot                     | configured/connected, portal, scopes — never tokens        |
+| POST    | /t/:tid/hubspot/claim               | body `{token}`; claim pending marketplace install          |
+| POST    | /t/:tid/hubspot/disconnect          | calls HubSpot uninstall endpoint, wipes credentials        |
+| GET/PUT | /t/:tid/hubspot/mappings            | field mapping (defaults overlaid by saved rows)            |
+| GET     | /t/:tid/hubspot/sync                | counts by lead sync status + last 25 jobs (redacted error) |
+| POST    | /t/:tid/hubspot/sync/all            | 202 `{queued}`; queue every lead (409 if not connected)    |
+| POST    | /t/:tid/hubspot/sync/jobs/:id/retry | 202; only FAILED jobs, else 404                            |
+| POST    | /t/:tid/hubspot/sync/leads/:id      | 202; queue one lead                                        |
+
+Phase 8: the sync endpoints are admin-only (`hubspot:manage`). `PUT /mappings` takes
+`{mappings:[{localField, hubspotProperty, overwritePolicy: NEVER|IF_EMPTY|ALWAYS, enabled}]}`; it
+rejects unknown fields (`notes` is not mappable), property names not matching `^[a-z][a-z0-9_]*$`,
+the reserved `hey_agent_lead_id` (400 `RESERVED_PROPERTY`) and two fields writing one property
+(400 `DUPLICATE_PROPERTY`). Creating, editing or reassigning a lead queues a sync automatically
+when HubSpot is connected; no extra call is needed.
 
 Implemented in Phase 7: `connect`, `callback`, status (`GET /t/:tid/hubspot`), `claim`, `disconnect`.
 All tenant routes need `hubspot:manage` (Company Admin); other roles get 403 and other companies 404.

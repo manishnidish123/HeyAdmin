@@ -2,9 +2,30 @@ import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import type { AppDeps } from '../../deps';
 import { requirePermission } from '../../middleware/tenant';
+import { HUBSPOT_PROPERTY_NAME, LOCAL_FIELDS } from '@hey-agent/sync';
 import * as service from './hubspot.service';
+import * as sync from './sync.service';
 
 const claimSchema = z.object({ token: z.string().min(20).max(200) });
+const mappingsSchema = z.object({
+  mappings: z
+    .array(
+      z.object({
+        localField: z.enum(LOCAL_FIELDS),
+        hubspotProperty: z
+          .string()
+          .regex(HUBSPOT_PROPERTY_NAME, 'Use lower-case letters, digits and _'),
+        overwritePolicy: z.enum(['NEVER', 'IF_EMPTY', 'ALWAYS']),
+        enabled: z.boolean(),
+      }),
+    )
+    .min(1)
+    .max(LOCAL_FIELDS.length)
+    .refine((rows) => new Set(rows.map((r) => r.localField)).size === rows.length, {
+      message: 'Each field can only be mapped once',
+    }),
+});
+const idSchema = z.uuid();
 const callbackQuerySchema = z.object({
   code: z.string().max(2000).optional(),
   state: z.string().max(200).optional(),
@@ -56,6 +77,25 @@ export function hubspotTenantRoutes(deps: AppDeps): Router {
     const { token } = claimSchema.parse(req.body);
     await service.claimInstallation(deps, ctx(req), token, { ip: req.ip });
     res.json({ message: 'HubSpot connected' });
+  });
+  router.get('/mappings', async (req, res) => {
+    res.json(await sync.getMappings(deps, ctx(req)));
+  });
+  router.put('/mappings', async (req, res) => {
+    const { mappings } = mappingsSchema.parse(req.body);
+    res.json(await sync.saveMappings(deps, ctx(req), mappings, { ip: req.ip }));
+  });
+  router.get('/sync', async (req, res) => {
+    res.json(await sync.getSyncOverview(deps, ctx(req)));
+  });
+  router.post('/sync/all', async (req, res) => {
+    res.status(202).json(await sync.syncAllLeads(deps, ctx(req), { ip: req.ip }));
+  });
+  router.post('/sync/jobs/:id/retry', async (req, res) => {
+    res.status(202).json(await sync.retryJob(deps, ctx(req), idSchema.parse(req.params.id)));
+  });
+  router.post('/sync/leads/:id', async (req, res) => {
+    res.status(202).json(await sync.syncLead(deps, ctx(req), idSchema.parse(req.params.id)));
   });
   router.post('/disconnect', async (req, res) => {
     await service.disconnect(deps, ctx(req), { ip: req.ip });

@@ -81,6 +81,36 @@ Error classes: 401 (refresh once, then retry), 429 (delay by Retry-After), 5xx/n
 
 Properties: on connect, a discovery job lists contact properties and checks for `hey_agent_*` ones; creates only missing ones in a "Hey! Agent" property group (needs schema scope). Defaults: firstname, lastname, email, phone, company map to standard properties. `lead_source` — HubSpot has no standard property of that name; treated as custom/mappable (**[VERIFY]** existing lead-source-like properties, e.g. `hs_analytics_source`, are read-only). Companies and deals are out of scope.
 
+### Implementation status (Phase 8)
+
+Implemented in `packages/sync` (library), `apps/worker` (process) and `apps/api` (queueing + admin endpoints):
+
+- **Flow:** creating, editing or reassigning a lead saves a `SyncJob` in the same transaction (the lead
+  becomes `PENDING`), then enqueues `{tenantId, jobId}` on BullMQ queue `hubspot-sync` (BullMQ job ID =
+  SyncJob ID, so duplicates are harmless). A waiting job per lead is reused, so rapid edits send once,
+  with the latest data.
+- **Worker:** token (refreshed under a row lock) -> per-portal rate limit -> ensure the `hey_agent_*`
+  properties exist (group `heyagent`) -> build properties from the mapping -> known contact: GET only if an
+  IF_EMPTY field needs it, then PATCH; no contact yet: `batch/upsert` keyed on the unique
+  `hey_agent_lead_id` (a retry after a lost response cannot duplicate) -> save contact ID, `SYNCED`. A
+  contact deleted in HubSpot (404) is recreated. If the lead changed during the send, a follow-up job runs.
+- **Errors:** 401 refreshes once and retries; 429 waits for `Retry-After` (no attempt used); 5xx and
+  timeouts retry with exponential backoff (15 s base, x2, max 30 min, +-25% jitter, 6 attempts) by parking
+  the BullMQ job as delayed; other 4xx fail at once (403 `MISSING_SCOPE`, 409 `CONTACT_CONFLICT`, for
+  example another contact already has that email); revoked access marks the installation REVOKED. Failed
+  jobs show in the app and can be retried. A sweeper re-enqueues QUEUED jobs older than 2 minutes.
+- **Mappings:** 14 fields; standard properties default to "only if empty in HubSpot", `hey_agent_*` to
+  "always". Custom target properties must already exist in HubSpot.
+- **Scopes:** Phase 8 adds `crm.schemas.contacts.read` and `.write` (needed to create the `hey_agent_*`
+  properties). **`hubspot/project/src/app/app-hsmeta.json` changed, so it must be re-uploaded to the
+  developer account, and already-connected companies must reconnect** to grant them.
+- **[VERIFY]** Endpoint paths and payloads (`/crm/objects/2026-09/contacts/batch/upsert` with `idProperty`,
+  `/crm/properties/2026-09/contacts` incl. `hasUniqueValue`, property groups) follow Phase 0 research and
+  HubSpot's known API shapes. The HubSpot docs tool was unreachable, so confirm against the live docs and
+  the real developer test account (README Phase 8 manual steps do this).
+- **Not in this phase:** archiving contacts when a lead is deleted (intentionally not synced), visits on
+  the contact (Phase 9 shows them via the app card), HubSpot -> Hey! Agent sync (webhooks, Phase 10).
+
 ## 6. UI extensions
 
 - **App Home** (`pages/`) and **Contact app card** (`cards/`, `objectTypes: ["contacts"]`, location `crm.record.sidebar` or `crm.record.tab`). Legacy CRM cards are unsupported since 2025-06-16.

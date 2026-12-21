@@ -1,0 +1,18 @@
+{
+  "name": "@hey-agent/sync",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@hey-agent/config": "workspace:*",
+    "@hey-agent/database": "workspace:*",
+    "@hey-agent/hubspot-client": "workspace:*",
+    "bullmq": "6.7.10",
+    "ioredis": "^6.1.1"
+  }
+}

@@ -80,7 +80,7 @@ describe('starting a connection', () => {
     expect(url.searchParams.get('client_id')).toBe('test-client-id');
     expect(url.searchParams.get('redirect_uri')).toBe(`https://api.test.example${CALLBACK}`);
     expect(url.searchParams.get('scope')).toBe(
-      'oauth crm.objects.contacts.read crm.objects.contacts.write',
+      'oauth crm.objects.contacts.read crm.objects.contacts.write crm.schemas.contacts.read crm.schemas.contacts.write',
     );
     const row = await ctx.owner.oAuthState.findFirstOrThrow({ where: { tenantId: c.tenantId } });
     expect(row.stateHash).toBe(hashToken(state));
