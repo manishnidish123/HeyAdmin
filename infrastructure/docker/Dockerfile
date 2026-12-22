@@ -56,7 +56,7 @@ ENV NODE_ENV=production
 USER node
 CMD ["pnpm", "--filter", "@hey-agent/database", "db:setup"]
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS web
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS web
 COPY infrastructure/docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=web-build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080
