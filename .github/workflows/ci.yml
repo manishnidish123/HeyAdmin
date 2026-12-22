@@ -22,7 +22,7 @@ jobs:
       DATABASE_URL: postgresql://heyagent:heyagent@localhost:5432/heyagent
       APP_DATABASE_URL: postgresql://heyagent_app:heyagent_app@localhost:5432/heyagent
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4 # reads the pnpm version from package.json "packageManager"
       - uses: actions/setup-node@v4
         with:
@@ -37,7 +37,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -71,7 +71,7 @@ jobs:
       REDIS_URL: redis://localhost:6379
       PUBLIC_API_URL: https://api.e2e.example
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
@@ -97,7 +97,7 @@ jobs:
       matrix:
         target: [api, worker, migrate, web]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
