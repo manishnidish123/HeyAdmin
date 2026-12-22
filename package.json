@@ -22,10 +22,14 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
     "db:setup": "pnpm --filter @hey-agent/database db:setup",
-    "db:migrate:dev": "pnpm --filter @hey-agent/database db:migrate:dev"
+    "db:migrate:dev": "pnpm --filter @hey-agent/database db:migrate:dev",
+    "load:test": "pnpm --filter @hey-agent/api load:test",
+    "audit": "pnpm audit --prod",
+    "e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^22.20.7",
     "@types/pg": "^8.23.1",
     "@vitejs/plugin-react": "^6.3.1",

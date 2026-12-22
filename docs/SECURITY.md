@@ -94,6 +94,28 @@ OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to us
 - **Daily connection check** uses a `SECURITY DEFINER` function that returns tenant IDs only (see DATABASE.md); it never reads
   tokens or leads across tenants.
 
+### Hardening (Phase 11, implemented)
+
+- **Headers:** the API sends `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'; base-uri 'none'`,
+  HSTS (2 years), `no-referrer`, `nosniff`, CORP `same-site`, and `Cache-Control: no-store` on every response. The web
+  container (nginx) sends its own strict CSP (self only, no framing), `nosniff`, referrer and permissions policies.
+- **No CORS at all.** The browser app is same-origin (nginx forwards `/api`; Vite proxies in development), so no
+  cross-origin header is ever returned.
+- **Rate limits:** per-IP limit on the whole cookie API (`API_RATE_LIMIT_PER_MINUTE`, default 600) on top of the stricter auth
+  limiter; a separate, higher limit for signed HubSpot routes (`HUBSPOT_RATE_LIMIT_PER_MINUTE`, default 3000). `/healthz` and
+  `/readyz` are not throttled. Limits are per process and in memory: with several API instances the effective limit is
+  per instance (acceptable at this scale; move to the Redis store before scaling out widely).
+- **Production guard rails** (`parseEnv`): refuses to start with http URLs, `TRUST_PROXY=0`, the console email provider,
+  or HubSpot configured without `TOKEN_ENCRYPTION_KEYS`/secret.
+- **Request IDs and access log:** each request gets (or keeps a well-formed caller) `x-request-id`; one access-log line per
+  request with method, path (no query string), status and duration.
+- **Containers** run as the non-root `node` / `nginx-unprivileged` users; images contain no `.env`.
+- **Supply chain:** `pnpm audit --prod` (clean at Phase 11), run in CI; Dependabot for npm, Actions and Docker.
+- **Pen-test checklist:** see PENTEST-CHECKLIST.md; automated items run in `security.int.test.ts`.
+
+Known gaps (honest list): no WAF; rate limits are per instance, not shared; no automated image CVE scan in CI yet;
+KMS is not used (master key lives in the platform secret store, see DEPLOYMENT.md); no external penetration test has been done.
+
 ## 6. Logging & audit
 
 pino structured logs with redaction (tokens, passwords, secrets, authorization, emails/phones masked where feasible); request IDs; Sentry with PII scrubbing. AuditLog for auth events, role changes, installation changes, exports, deletions.

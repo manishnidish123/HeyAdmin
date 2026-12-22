@@ -1,0 +1,32 @@
+# Builds the production images and pushes them to the DigitalOcean Container Registry.
+# MANUAL and UNTESTED against a real registry: needs the secrets DIGITALOCEAN_ACCESS_TOKEN and the
+# variable DO_REGISTRY (registry name). Deploying the images to the staging/production host is a
+# separate, deliberate step (see docs/DEPLOYMENT.md), so this workflow never deploys by itself.
+name: Release images
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Image tag (e.g. a git SHA or version)
+        required: true
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        target: [api, worker, migrate, web]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+      - run: doctl registry login --expiry-seconds 1200
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infrastructure/docker/Dockerfile
+          target: ${{ matrix.target }}
+          push: true
+          tags: registry.digitalocean.com/${{ vars.DO_REGISTRY }}/heyagent-${{ matrix.target }}:${{ inputs.tag }}

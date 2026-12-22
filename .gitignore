@@ -13,3 +13,4 @@ hubspot/project/node_modules/
 hubspot.config.yml
 
 packages/database/src/generated/
+infrastructure/docker/staging.env

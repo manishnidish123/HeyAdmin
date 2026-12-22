@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /** Server environment schema. Fails fast at startup if anything is missing or malformed. */
-const envSchema = z.object({
+const envObject = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(3003),
   PUBLIC_API_URL: z.url(),
@@ -26,9 +26,39 @@ const envSchema = z.object({
    * encrypts; all keys can decrypt (rotation). Generate with: openssl rand -base64 32
    */
   TOKEN_ENCRYPTION_KEYS: z.string().default(''),
+  /** Max Postgres connections per process (api and worker each). Keep total below the server limit. */
+  DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
+  /** Per-IP request budget for the whole cookie API (auth endpoints have their own, stricter limit). */
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(600),
+  /** Per-IP budget for signed HubSpot calls (webhooks, UI extensions). HubSpot batches, so keep it high. */
+  HUBSPOT_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(3000),
 });
 
-export type Env = z.infer<typeof envSchema>;
+/** Production must not start with settings that silently weaken security. */
+const envSchema = envObject.superRefine((env, ctx) => {
+  if (env.NODE_ENV !== 'production') return;
+  const fail = (path: string, message: string) =>
+    ctx.addIssue({ code: 'custom', path: [path], message });
+  if (new URL(env.PUBLIC_API_URL).protocol !== 'https:')
+    fail('PUBLIC_API_URL', 'must be https in production');
+  if (new URL(env.WEB_URL).protocol !== 'https:') fail('WEB_URL', 'must be https in production');
+  if (env.HUBSPOT_CLIENT_ID && !env.HUBSPOT_CLIENT_SECRET)
+    fail('HUBSPOT_CLIENT_SECRET', 'required when HUBSPOT_CLIENT_ID is set');
+  if (env.HUBSPOT_CLIENT_ID && !env.TOKEN_ENCRYPTION_KEYS)
+    fail('TOKEN_ENCRYPTION_KEYS', 'required in production when HubSpot is configured');
+  if (env.EMAIL_PROVIDER === 'console')
+    fail(
+      'EMAIL_PROVIDER',
+      'console provider would print tokens to logs; not allowed in production',
+    );
+  if (env.TRUST_PROXY < 1)
+    fail(
+      'TRUST_PROXY',
+      'set to the number of proxies in front of the API (>=1) so rate limits see client IPs',
+    );
+});
+
+export type Env = z.infer<typeof envObject>;
 
 /** Parses and validates an environment object (defaults to process.env). */
 export function parseEnv(source: Record<string, string | undefined> = process.env): Env {

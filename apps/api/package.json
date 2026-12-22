@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch --env-file=../../.env src/server.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "load:test": "tsx --env-file=../../.env scripts/load-test.ts"
   },
   "dependencies": {
     "@hey-agent/auth": "workspace:*",

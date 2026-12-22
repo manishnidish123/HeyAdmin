@@ -23,7 +23,7 @@ const logger = pino({
 });
 
 // Restricted role, so row-level security applies to everything the worker does.
-const db = createDatabase(env.APP_DATABASE_URL);
+const db = createDatabase(env.APP_DATABASE_URL, { poolMax: env.DB_POOL_MAX });
 const hubspot = createHubSpotServices(env, db);
 
 // BullMQ requires maxRetriesPerRequest: null on its connections.

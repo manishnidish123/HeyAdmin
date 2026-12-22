@@ -250,3 +250,25 @@ Manual test:
    the HubSpot page in Hey! Agent shows **Access revoked**. Click **Connect HubSpot** to reconnect.
 5. If webhooks do not arrive: `hs project logs`, and the API log line `rejected unsigned HubSpot webhook` means the signature
    did not verify (check `HUBSPOT_CLIENT_SECRET` and `PUBLIC_API_URL`).
+
+## Phase 11: security hardening, E2E, deployment
+
+What is new: strict API security headers, per-IP rate limits on the whole API and on HubSpot routes, request IDs plus an access
+log, production start-up guard rails, `DB_POOL_MAX`, Playwright end-to-end tests, a load-test script, Docker images, a
+single-host production-image rehearsal, CI jobs (audit, e2e, image builds), Dependabot, and
+[docs/PENTEST-CHECKLIST.md](docs/PENTEST-CHECKLIST.md).
+
+### Manual test steps
+
+1. **Quality gates:** `pnpm lint && pnpm format:check && pnpm typecheck && pnpm test` (security tests are in
+   `apps/api/src/test/security.int.test.ts`).
+2. **Headers:** `pnpm dev:api`, then `curl -i http://localhost:3003/api/v1/me` -> 401, with `content-security-policy`,
+   `cache-control: no-store`, `x-request-id`, and no `access-control-*` or `x-powered-by`.
+3. **Rate limit:** start the API with `API_RATE_LIMIT_PER_MINUTE=5`, run `curl` against `/api/v1/me` six times -> the sixth is 429.
+4. **End-to-end:** `pnpm infra:up && pnpm db:setup`, then `E2E_CHANNEL=chrome pnpm e2e` (uses your installed Chrome; in CI the
+   bundled Chromium is installed with `pnpm exec playwright install chromium`). It signs up two companies, reads the
+   verification email from Mailpit, creates a lead, and checks company B cannot see it. It writes to your dev database with
+   unique emails.
+5. **Load test:** start the API with `API_RATE_LIMIT_PER_MINUTE=10000000 DB_POOL_MAX=20`, then `pnpm load:test --duration 30 --concurrency 20`.
+6. **Production images:** follow "Rehearsal on one machine" in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+7. **Pen-test checklist:** walk through [docs/PENTEST-CHECKLIST.md](docs/PENTEST-CHECKLIST.md) section 8-9 against staging when it exists.

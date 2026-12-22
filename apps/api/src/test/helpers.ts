@@ -56,6 +56,8 @@ export function createTestContext(
   syncQueue?: SyncQueue,
   /** Queue that receives HubSpot webhook batches. */
   webhookQueue?: WebhookQueue,
+  /** Extra dependency overrides (e.g. tighter rate limits). */
+  extras: Partial<AppDeps> = {},
 ): TestContext {
   const { appUrl, ownerUrl } = testDbUrls();
   const db = createDatabase(appUrl);
@@ -84,6 +86,7 @@ export function createTestContext(
     authRateLimit,
     ...(syncQueue ? { syncQueue } : {}),
     ...(webhookQueue ? { webhookQueue } : {}),
+    ...extras,
   };
   const app = createApp(deps);
   return {

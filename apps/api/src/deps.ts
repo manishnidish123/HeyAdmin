@@ -19,6 +19,8 @@ export interface AppDeps {
   webhookQueue?: WebhookQueue;
   /** Per-IP limits for auth endpoints. Tests raise these. */
   authRateLimit?: { windowMs: number; limit: number };
+  /** Overrides the per-IP limits for the whole API / for signed HubSpot calls (tests). */
+  rateLimits?: { api?: number; hubspot?: number; windowMs?: number };
 }
 
 export interface AuthContext {
@@ -38,6 +40,8 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
+      /** Request ID (also returned as the x-request-id header). */
+      id?: string;
       auth?: AuthContext;
       tenant?: TenantAccess;
       /** Raw request body bytes (set by the JSON parser), for signature checks. */

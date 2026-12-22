@@ -26,7 +26,7 @@ const logger = pino({
 });
 
 // The API connects as the restricted role so row-level security always applies.
-const db = createDatabase(env.APP_DATABASE_URL);
+const db = createDatabase(env.APP_DATABASE_URL, { poolMax: env.DB_POOL_MAX });
 // Queue for HubSpot sync jobs. If Redis is down, saved jobs wait in the database for the worker's sweep.
 const redis = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null, enableOfflineQueue: false });
 redis.on('error', (err) => logger.warn({ err: err.message }, 'redis error'));
