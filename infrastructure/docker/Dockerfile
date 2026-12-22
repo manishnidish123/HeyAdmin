@@ -5,7 +5,7 @@
 #   docker build -f infrastructure/docker/Dockerfile --target web    -t heyagent-web .
 # The server packages are TypeScript workspaces run with tsx, so there is no separate compile step.
 
-FROM node:22-slim AS base
+FROM node:26-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 RUN corepack enable
 WORKDIR /app
