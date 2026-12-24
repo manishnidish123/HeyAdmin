@@ -110,7 +110,7 @@ OAuth state: 32-byte random, hashed at rest, 10 min TTL, single use, bound to us
 - **Request IDs and access log:** each request gets (or keeps a well-formed caller) `x-request-id`; one access-log line per
   request with method, path (no query string), status and duration.
 - **Containers** run as the non-root `node` / `nginx-unprivileged` users; images contain no `.env`.
-- **Supply chain:** `pnpm audit --prod` (clean at Phase 11), run in CI; Dependabot for npm, Actions and Docker.
+- **Supply chain:** `pnpm audit --prod` (clean at Phase 11), run in CI on every push. Dependency updates are manual.
 - **Pen-test checklist:** see PENTEST-CHECKLIST.md; automated items run in `security.int.test.ts`.
 
 Known gaps (honest list): no WAF; rate limits are per instance, not shared; no automated image CVE scan in CI yet;

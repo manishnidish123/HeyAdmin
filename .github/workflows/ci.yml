@@ -91,7 +91,9 @@ jobs:
             playwright-report/
             test-results/
 
+  # On main, deploy.yml builds the same images.
   docker:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     strategy:
       matrix:

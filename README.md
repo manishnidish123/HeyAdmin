@@ -255,7 +255,7 @@ Manual test:
 
 What is new: strict API security headers, per-IP rate limits on the whole API and on HubSpot routes, request IDs plus an access
 log, production start-up guard rails, `DB_POOL_MAX`, Playwright end-to-end tests, a load-test script, Docker images, a
-single-host production-image rehearsal, CI jobs (audit, e2e, image builds), Dependabot, and
+single-host production-image rehearsal, CI jobs (audit, e2e, image builds), and
 [docs/PENTEST-CHECKLIST.md](docs/PENTEST-CHECKLIST.md).
 
 ### Manual test steps

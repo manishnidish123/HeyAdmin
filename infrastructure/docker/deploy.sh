@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys (or rolls back to) an image tag on the single-server setup. Lives in /opt/heyagent on the
+# Deploys, or rolls back to, an image tag. Lives in /opt/heyagent on the
 # server, next to compose.prod.yml, .env and app.env. Usage: ./deploy.sh <40-character commit sha>
 set -euo pipefail
 cd "$(dirname "$0")"

@@ -1,22 +1,21 @@
-# Builds the production images and pushes them to GitHub Container Registry, tagged with the commit SHA.
-# Runs on every push to main or a deploy/ branch, or manually. It never deploys: the server pulls a chosen tag as a
-# separate, deliberate step (see "Single-server deployment" in docs/DEPLOYMENT.md).
-name: Release images
+# Push to main -> build the images -> the server deploys them.
+# The server picks up new images by itself (infrastructure/docker/auto-deploy.sh), so no server
+# credentials are stored in GitHub.
+name: Build and deploy
 on:
   push:
-    branches: [main, 'deploy/**']
-  workflow_dispatch:
+    branches: [main]
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: release-images-${{ github.ref }}
-  cancel-in-progress: false
+  group: deploy
+  cancel-in-progress: true
 
 jobs:
-  push:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -35,8 +34,23 @@ jobs:
           context: .
           file: infrastructure/docker/Dockerfile
           target: ${{ matrix.target }}
+          build-args: COMMIT=${{ github.sha }}
           push: true
           tags: ghcr.io/${{ github.repository_owner }}/heyagent-${{ matrix.target }}:${{ github.sha }}
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Wait until the live site runs this commit
+        run: |
+          for _ in {1..60}; do
+            [ "$(curl -fsS -m 5 https://heyadmin.nidish.com/version.txt)" = "$GITHUB_SHA" ] && exit 0
+            sleep 10
+          done
+          echo 'Not live after 10 minutes. On the server: journalctl -t heyagent-deploy' >&2
+          exit 1

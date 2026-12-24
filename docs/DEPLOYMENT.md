@@ -67,13 +67,19 @@ curl -i http://localhost:8080/api/v1/me   # 401 JSON from the API through nginx
 In production mode the API insists on https URLs, so a browser session on `http://localhost:8080` will not work end to end
 (the cookie is `Secure`); put TLS in front (load balancer / Cloudflare) for a real staging environment.
 
-## Single-server deployment
+## Single-server deployment (live: https://heyadmin.nidish.com)
 
-`release-images.yml` pushes `ghcr.io/<owner>/heyagent-{api,worker,migrate,web}:<commit sha>` on every push to `main` or a `deploy/` branch.
-The server runs them with `infrastructure/docker/compose.prod.yml`, copied to `/opt/heyagent` with two env files
-(described at the top of that file). The host Nginx terminates TLS and proxies to `127.0.0.1:8088`, so `TRUST_PROXY=2`.
+**Push to `main` and it goes live.** `.github/workflows/deploy.yml` builds the images and pushes them to
+`ghcr.io/<owner>/heyagent-{api,worker,migrate,web}:<commit sha>`. The server checks for them every minute
+(`auto-deploy.sh`), deploys them, and returns to the previous version if the new one does not start. The workflow turns
+green once `/version.txt` on the live site shows the commit.
 
-Deploy or roll back with `/opt/heyagent/deploy.sh <commit sha>`. Rolling back does not undo migrations.
+Everything runs from `/opt/heyagent`: `compose.prod.yml`, `deploy.sh` and `auto-deploy.sh` (copied by hand from
+`infrastructure/docker/` when they change) plus two env files described at the top of `compose.prod.yml`. The host Nginx
+terminates TLS and proxies to `127.0.0.1:8088`, so `TRUST_PROXY=2`.
+
+- Roll back: `/opt/heyagent/deploy.sh <older commit sha>`. It stays there until the next push. Migrations are not undone.
+- Logs: `journalctl -t heyagent-deploy`
 
 ## Target topology (DigitalOcean)
 
@@ -83,7 +89,7 @@ Cloudflare / DO load balancer (TLS)  ->  web (nginx)  -> /api -> api (2+ instanc
 Managed Postgres 16 (private network, sslmode=require)   Managed Redis/Valkey (noeviction)
 ```
 
-Order of a release: build + push images (`release-images.yml`) -> run `migrate` as a one-shot job with the **owner**
+Order of a release: build + push images (`deploy.yml`) -> run `migrate` as a one-shot job with the **owner**
 role -> roll `api`, then `worker`, then `web`. Migrations are expand/contract, so the previous API version keeps working
 while migrating. Rollback = redeploy the previous image tag (never roll a migration back; ship a fixing migration).
 

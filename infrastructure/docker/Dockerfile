@@ -35,6 +35,9 @@ RUN pnpm --filter @hey-agent/database db:generate
 
 FROM source AS web-build
 RUN pnpm --filter @hey-agent/web build
+# Served at /version.txt so a deploy can be verified from outside.
+ARG COMMIT=unknown
+RUN echo "$COMMIT" > apps/web/dist/version.txt
 
 # ---- runtime images ----
 FROM source AS api

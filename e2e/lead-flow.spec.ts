@@ -10,7 +10,7 @@ test('a company signs up, adds a lead, and another company cannot see it', async
   await registerAndSignIn(a, `E2E Alpha ${suffix}`, uniqueEmail('alpha'));
 
   await a.getByRole('link', { name: 'Leads' }).first().click();
-  await expect(a.getByRole('heading', { name: 'Leads' })).toBeVisible();
+  await expect(a.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await a.getByRole('link', { name: /new lead/i }).click();
   await a.getByLabel('First name').fill('Grace');
   await a.getByLabel('Last name').fill(leadLast);
@@ -31,7 +31,7 @@ test('a company signs up, adds a lead, and another company cannot see it', async
   const b = await (await browser.newContext()).newPage();
   await registerAndSignIn(b, `E2E Beta ${suffix}`, uniqueEmail('beta'));
   await b.goto('/app/leads');
-  await expect(b.getByRole('heading', { name: 'Leads' })).toBeVisible();
+  await expect(b.getByRole('heading', { name: 'Leads', exact: true })).toBeVisible();
   await b.getByRole('searchbox', { name: 'Search' }).fill(leadLast);
   await b.getByRole('button', { name: /search/i }).click();
   await expect(b.getByText(leadLast)).toHaveCount(0);
