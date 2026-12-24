@@ -8,7 +8,7 @@
     "auth": {
       "type": "oauth",
       "redirectUrls": [
-        "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/oauth/callback"
+        "https://heyadmin.nidish.com/api/v1/hubspot/oauth/callback"
       ],
       "requiredScopes": [
         "oauth",
@@ -22,7 +22,7 @@
     },
     "permittedUrls": {
       "fetch": [
-        "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/extension/"
+        "https://heyadmin.nidish.com/api/v1/hubspot/extension/"
       ],
       "iframe": [],
       "img": []

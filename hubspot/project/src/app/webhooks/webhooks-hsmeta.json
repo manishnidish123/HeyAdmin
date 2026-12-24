@@ -3,7 +3,7 @@
   "type": "webhooks",
   "config": {
     "settings": {
-      "targetUrl": "https://vilma-superfervent-jerri.ngrok-free.dev/api/v1/hubspot/webhooks",
+      "targetUrl": "https://heyadmin.nidish.com/api/v1/hubspot/webhooks",
       "maxConcurrentRequests": 10
     },
     "subscriptions": {

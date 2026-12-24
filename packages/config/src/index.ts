@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
+/** URLs are joined with paths like `${WEB_URL}/login`; a trailing slash would produce `//`. */
+const stripTrailingSlash = (url: string) => url.replace(/\/+$/, '');
+
 /** Server environment schema. Fails fast at startup if anything is missing or malformed. */
 const envObject = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(3003),
-  PUBLIC_API_URL: z.url(),
-  WEB_URL: z.url().default('http://localhost:5173'),
+  PUBLIC_API_URL: z.url().transform(stripTrailingSlash),
+  WEB_URL: z.url().default('http://localhost:5173').transform(stripTrailingSlash),
   /** Restricted role (heyagent_app). The owner URL is only used by migration tooling. */
   APP_DATABASE_URL: z.string().min(1),
   REDIS_URL: z.string().min(1),

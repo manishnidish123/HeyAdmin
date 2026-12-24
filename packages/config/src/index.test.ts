@@ -56,6 +56,16 @@ describe('parseEnv', () => {
     });
   });
 
+  it('strips trailing slashes from public URLs', () => {
+    const env = parseEnv({
+      ...base,
+      PUBLIC_API_URL: 'https://app.example.com/',
+      WEB_URL: 'https://app.example.com//',
+    });
+    expect(env.PUBLIC_API_URL).toBe('https://app.example.com');
+    expect(env.WEB_URL).toBe('https://app.example.com');
+  });
+
   describe('gmail email provider', () => {
     const gmail = {
       ...base,
