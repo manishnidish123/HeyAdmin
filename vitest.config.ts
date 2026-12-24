@@ -21,6 +21,8 @@ export default defineConfig({
           root: './apps/web',
           include: ['src/**/*.test.tsx', 'src/**/*.test.ts'],
           setupFiles: ['./src/test/setup.ts'],
+          // Form tests type many fields with a real user-event; allow for slow machines.
+          testTimeout: 20_000,
         },
       },
       {

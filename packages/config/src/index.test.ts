@@ -55,4 +55,25 @@ describe('parseEnv', () => {
       expect(() => parseEnv({ ...base, EMAIL_PROVIDER: 'console' })).not.toThrow();
     });
   });
+
+  describe('gmail email provider', () => {
+    const gmail = {
+      ...base,
+      EMAIL_PROVIDER: 'gmail',
+      GMAIL_CLIENT_ID: 'id',
+      GMAIL_CLIENT_SECRET: 'secret',
+      GMAIL_REFRESH_TOKEN: 'refresh',
+    };
+
+    it('accepts a complete gmail configuration', () => {
+      expect(parseEnv(gmail).EMAIL_PROVIDER).toBe('gmail');
+    });
+
+    it.each(['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'GMAIL_REFRESH_TOKEN'])(
+      'requires %s',
+      (key) => {
+        expect(() => parseEnv({ ...gmail, [key]: '' })).toThrow(new RegExp(key));
+      },
+    );
+  });
 });

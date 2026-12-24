@@ -118,7 +118,7 @@ secret, and review audit logs. Re-connecting is the safe path because refresh to
 | `DB_POOL_MAX`                                                | default 10 per process                                                                                         |
 | `API_RATE_LIMIT_PER_MINUTE`, `HUBSPOT_RATE_LIMIT_PER_MINUTE` | defaults 600 / 3000 per IP per instance                                                                        |
 | `HUBSPOT_CLIENT_ID/SECRET`, `TOKEN_ENCRYPTION_KEYS`          | required together; different values per environment                                                            |
-| `EMAIL_PROVIDER`, `SMTP_*`, `EMAIL_FROM`                     | `console` is refused in production; the Gmail API provider arrives with Phase 12 hardening if SMTP is not used |
+| `EMAIL_PROVIDER`, `SMTP_*`, `EMAIL_FROM`                     | `smtp`, `gmail` or `console`. `console` is refused in production. `gmail` sends through the Gmail API over HTTPS (works where outbound SMTP is blocked) and needs `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`; `EMAIL_FROM` must be the authorised Gmail address |
 
 ## Observability and alerts to set up
 
