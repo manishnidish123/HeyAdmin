@@ -56,7 +56,8 @@ services:
   web:
     image: ghcr.io/manishnidish123/heyagent-web:${TAG}
     ports: ['127.0.0.1:8088:8080']
-    depends_on: { api: { condition: service_healthy } }
+    # restart: Nginx resolves "api" only at startup, so restart it when the API container is replaced.
+    depends_on: { api: { condition: service_healthy, restart: true } }
     mem_limit: 64m
     restart: unless-stopped
     logging: *logs
