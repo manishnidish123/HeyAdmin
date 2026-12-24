@@ -1,10 +1,10 @@
 # Builds the production images and pushes them to GitHub Container Registry, tagged with the commit SHA.
-# Runs on every push to main, or manually. It never deploys: the server pulls a chosen tag as a
+# Runs on every push to main or a deploy/ branch, or manually. It never deploys: the server pulls a chosen tag as a
 # separate, deliberate step (see "Single-server deployment" in docs/DEPLOYMENT.md).
 name: Release images
 on:
   push:
-    branches: [main]
+    branches: [main, 'deploy/**']
   workflow_dispatch:
 
 permissions:

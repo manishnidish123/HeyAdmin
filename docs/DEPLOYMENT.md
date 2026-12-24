@@ -69,7 +69,7 @@ In production mode the API insists on https URLs, so a browser session on `http:
 
 ## Single-server deployment
 
-`release-images.yml` pushes `ghcr.io/<owner>/heyagent-{api,worker,migrate,web}:<commit sha>` on every push to `main`.
+`release-images.yml` pushes `ghcr.io/<owner>/heyagent-{api,worker,migrate,web}:<commit sha>` on every push to `main` or a `deploy/` branch.
 The server runs them with `infrastructure/docker/compose.prod.yml`, copied to `/opt/heyagent` with two env files
 (described at the top of that file). The host Nginx terminates TLS and proxies to `127.0.0.1:8088`, so `TRUST_PROXY=2`.
 
