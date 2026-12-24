@@ -1,32 +1,42 @@
-# Builds the production images and pushes them to the DigitalOcean Container Registry.
-# MANUAL and UNTESTED against a real registry: needs the secrets DIGITALOCEAN_ACCESS_TOKEN and the
-# variable DO_REGISTRY (registry name). Deploying the images to the staging/production host is a
-# separate, deliberate step (see docs/DEPLOYMENT.md), so this workflow never deploys by itself.
+# Builds the production images and pushes them to GitHub Container Registry, tagged with the commit SHA.
+# Runs on every push to main, or manually. It never deploys: the server pulls a chosen tag as a
+# separate, deliberate step (see "Single-server deployment" in docs/DEPLOYMENT.md).
 name: Release images
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Image tag (e.g. a git SHA or version)
-        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   push:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       matrix:
         target: [api, worker, migrate, web]
     steps:
       - uses: actions/checkout@v4
-      - uses: digitalocean/action-doctl@v2
-        with:
-          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
-      - run: doctl registry login --expiry-seconds 1200
       - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: infrastructure/docker/Dockerfile
           target: ${{ matrix.target }}
           push: true
-          tags: registry.digitalocean.com/${{ vars.DO_REGISTRY }}/heyagent-${{ matrix.target }}:${{ inputs.tag }}
+          tags: ghcr.io/${{ github.repository_owner }}/heyagent-${{ matrix.target }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}

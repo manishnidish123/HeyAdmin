@@ -67,6 +67,14 @@ curl -i http://localhost:8080/api/v1/me   # 401 JSON from the API through nginx
 In production mode the API insists on https URLs, so a browser session on `http://localhost:8080` will not work end to end
 (the cookie is `Secure`); put TLS in front (load balancer / Cloudflare) for a real staging environment.
 
+## Single-server deployment
+
+`release-images.yml` pushes `ghcr.io/<owner>/heyagent-{api,worker,migrate,web}:<commit sha>` on every push to `main`.
+The server runs them with `infrastructure/docker/compose.prod.yml`, copied to `/opt/heyagent` with two env files
+(described at the top of that file). The host Nginx terminates TLS and proxies to `127.0.0.1:8088`, so `TRUST_PROXY=2`.
+
+Deploy or roll back with `/opt/heyagent/deploy.sh <commit sha>`. Rolling back does not undo migrations.
+
 ## Target topology (DigitalOcean)
 
 ```
@@ -75,7 +83,7 @@ Cloudflare / DO load balancer (TLS)  ->  web (nginx)  -> /api -> api (2+ instanc
 Managed Postgres 16 (private network, sslmode=require)   Managed Redis/Valkey (noeviction)
 ```
 
-Order of a release: build + push images (`release-images.yml`, manual) -> run `migrate` as a one-shot job with the **owner**
+Order of a release: build + push images (`release-images.yml`) -> run `migrate` as a one-shot job with the **owner**
 role -> roll `api`, then `worker`, then `web`. Migrations are expand/contract, so the previous API version keeps working
 while migrating. Rollback = redeploy the previous image tag (never roll a migration back; ship a fixing migration).
 
@@ -107,17 +115,17 @@ secret, and review audit logs. Re-connecting is the safe path because refresh to
 
 ## Configuration reference (production)
 
-| Variable                                                     | Notes                                                                                                          |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `NODE_ENV=production`                                        | enables `__Host-` Secure cookies and the guard rails below                                                     |
-| `PUBLIC_API_URL`, `WEB_URL`                                  | https only (startup fails otherwise)                                                                           |
-| `TRUST_PROXY`                                                | number of proxies in front of the API (>= 1; Cloudflare + LB = 2)                                              |
-| `APP_DATABASE_URL`                                           | `heyagent_app` role, `?sslmode=require`                                                                        |
-| `DATABASE_URL`                                               | owner role, **only** for the `migrate` job                                                                     |
-| `REDIS_URL`                                                  | `rediss://` with password for managed Redis                                                                    |
-| `DB_POOL_MAX`                                                | default 10 per process                                                                                         |
-| `API_RATE_LIMIT_PER_MINUTE`, `HUBSPOT_RATE_LIMIT_PER_MINUTE` | defaults 600 / 3000 per IP per instance                                                                        |
-| `HUBSPOT_CLIENT_ID/SECRET`, `TOKEN_ENCRYPTION_KEYS`          | required together; different values per environment                                                            |
+| Variable                                                     | Notes                                                                                                                                                                                                                                                                                |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `NODE_ENV=production`                                        | enables `__Host-` Secure cookies and the guard rails below                                                                                                                                                                                                                           |
+| `PUBLIC_API_URL`, `WEB_URL`                                  | https only (startup fails otherwise)                                                                                                                                                                                                                                                 |
+| `TRUST_PROXY`                                                | number of proxies in front of the API (>= 1; Cloudflare + LB = 2)                                                                                                                                                                                                                    |
+| `APP_DATABASE_URL`                                           | `heyagent_app` role, `?sslmode=require`                                                                                                                                                                                                                                              |
+| `DATABASE_URL`                                               | owner role, **only** for the `migrate` job                                                                                                                                                                                                                                           |
+| `REDIS_URL`                                                  | `rediss://` with password for managed Redis                                                                                                                                                                                                                                          |
+| `DB_POOL_MAX`                                                | default 10 per process                                                                                                                                                                                                                                                               |
+| `API_RATE_LIMIT_PER_MINUTE`, `HUBSPOT_RATE_LIMIT_PER_MINUTE` | defaults 600 / 3000 per IP per instance                                                                                                                                                                                                                                              |
+| `HUBSPOT_CLIENT_ID/SECRET`, `TOKEN_ENCRYPTION_KEYS`          | required together; different values per environment                                                                                                                                                                                                                                  |
 | `EMAIL_PROVIDER`, `SMTP_*`, `EMAIL_FROM`                     | `smtp`, `gmail` or `console`. `console` is refused in production. `gmail` sends through the Gmail API over HTTPS (works where outbound SMTP is blocked) and needs `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`; `EMAIL_FROM` must be the authorised Gmail address |
 
 ## Observability and alerts to set up

@@ -1,0 +1,63 @@
+# Single-server deployment: runs prebuilt images from GitHub Container Registry behind the host's
+# Nginx, which terminates TLS and proxies to 127.0.0.1:8088. Nothing is built on the server.
+# Next to this file on the server (never committed):
+#   .env     TAG, OWNER_DB_PASSWORD, APP_DB_PASSWORD (read by Compose only)
+#   app.env  application settings for api and worker; must not contain the owner password
+name: heyagent
+x-app: &app
+  env_file: app.env
+  environment:
+    NODE_ENV: production
+    DB_POOL_MAX: 5
+    APP_DATABASE_URL: postgresql://heyagent_app:${APP_DB_PASSWORD:?}@postgres:5432/heyagent
+    REDIS_URL: redis://redis:6379
+  depends_on:
+    migrate: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+  logging: &logs { driver: json-file, options: { max-size: 10m, max-file: '3' } }
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: heyagent
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      POSTGRES_DB: heyagent
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: [CMD-SHELL, pg_isready -U heyagent], interval: 5s, retries: 10 }
+    mem_limit: 256m
+    restart: unless-stopped
+    logging: *logs
+  redis:
+    image: redis:7
+    command: [redis-server, --maxmemory-policy, noeviction, --appendonly, 'yes']
+    volumes: [redisdata:/data]
+    healthcheck: { test: [CMD, redis-cli, ping], interval: 5s, retries: 10 }
+    mem_limit: 128m
+    restart: unless-stopped
+    logging: *logs
+  migrate:
+    image: ghcr.io/manishnidish123/heyagent-migrate:${TAG:?}
+    environment:
+      DATABASE_URL: postgresql://heyagent:${OWNER_DB_PASSWORD}@postgres:5432/heyagent
+      APP_DATABASE_URL: postgresql://heyagent_app:${APP_DB_PASSWORD}@postgres:5432/heyagent
+    depends_on: { postgres: { condition: service_healthy } }
+    restart: 'no'
+  api:
+    <<: *app
+    image: ghcr.io/manishnidish123/heyagent-api:${TAG}
+    mem_limit: 448m
+  worker:
+    <<: *app
+    image: ghcr.io/manishnidish123/heyagent-worker:${TAG}
+    mem_limit: 384m
+    stop_grace_period: 60s
+  web:
+    image: ghcr.io/manishnidish123/heyagent-web:${TAG}
+    ports: ['127.0.0.1:8088:8080']
+    depends_on: { api: { condition: service_healthy } }
+    mem_limit: 64m
+    restart: unless-stopped
+    logging: *logs
+volumes: { pgdata, redisdata }
